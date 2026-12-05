@@ -1,7 +1,7 @@
 # Project Status — CarDekho Used-Car Price Intelligence
 
-- **Current Phase:** Phase 05 — Feature Engineering and Leakage-Safe Preprocessing (Completed — Pending Approval)
-- **Overall Status:** Phase 00–05 Complete; Phase 06 Not Started
+- **Current Phase:** Phase 06 — Regression Model Development & Benchmarking (Completed — Pending Approval)
+- **Overall Status:** Phase 00–06 Complete; Phase 07 Not Started
 - **Completed Phases:**
   - Phase 00: Project Setup and Environment — **Complete** (`0ca55479a25cf643f0c8374eddf6ce11417b94ee`)
   - Phase 01: Business Understanding and Dataset Acquisition — **Complete** (`c20252e10e506caa3e5fbde564a6fc7ea2875687`)
@@ -9,29 +9,30 @@
   - Pre-Phase-03 Environment Reconciliation — **Complete** (`requirements.txt` pins restored, `.venv-cardekho` Python `3.10.17` verified compatible via `uv pip check`)
   - Phase 03: Data Cleaning and Preparation — **Complete** (`dbd2b692583624cf8471f1e2ef6124c4209bd224` + `7593c80`)
   - Phase 04: Train/Validation/Test Splitting and Leakage-Safe Data Preparation — **Complete** (`1c08164384df55c972004dfc3c9f4dddd4d772e7`)
-  - Phase 05: Feature Engineering and Leakage-Safe Preprocessing — **Complete (Committed & Pushed to `origin/master`: `8e8277e38e9ea61f63789ed81c8939b098629974`)**
+  - Phase 05: Feature Engineering and Leakage-Safe Preprocessing — **Complete** (`8e8277e38e9ea61f63789ed81c8939b098629974` / `d71903f6eef2a612d8e265e8075647ba4a3d49eb`)
+  - Phase 06: Regression Model Development & Benchmarking — **Complete (Committed Locally — Pending Review)**
 - **Not Started Phases:**
-  - Phase 06: Regression Model Development — **Not Started** (awaiting formal project-owner approval)
+  - Phase 07: Cross-Validation, Hyperparameter Tuning and Final Evaluation — **Not Started** (awaiting formal project-owner approval before Optuna tuning and single-use `test.csv` evaluation)
 - **Current Tasks:**
-  - None (Phase 05 deliverables committed, pushed to GitHub, and reviewed with zero blocking implementation issues)
+  - Awaiting Phase 06 review and formal approval before starting Phase 07 (`test.csv` remains completely untouched and locked)
 - **Pending Tasks:**
-  - Await formal project-owner approval before starting Phase 06 (regression model comparison using Phase 05 cloneable pipelines on `train`/`validation` while keeping `test.csv` locked)
+  - Phase 07 Optuna hyperparameter optimization on top Phase 06 architectures (`XGBRegressor`, `CatBoostRegressor`, `RandomForestRegressor`), train+validation final refit, single-pass `test.csv` evaluation, and final artifact persistence (`models/final_model.joblib`)
 - **Blockers / Discrepancies:**
-  - None (`0` errors across pytest, Ruff, pre-commit, notebook execution, and `uv pip check`; Phase 05 review identified no blocking implementation issues)
-- **Latest Test Results:**
-  - `.\.venv-cardekho\Scripts\python.exe -m pytest --cov=cardekho --cov-report=term-missing` -> **81 passed, 0 warnings** (`93%` statement coverage)
-  - `.\.venv-cardekho\Scripts\python.exe -m ruff check src tests` -> **All checks passed!** (`0` errors)
-  - `.\.venv-cardekho\Scripts\python.exe -m ruff format --check src tests` -> **25 files already formatted** (`0` errors)
+  - None (`0` errors across pytest, Ruff, pre-commit, notebook execution, and `uv pip check`)
+- **Latest Test & Benchmark Results:**
+  - `.\.venv-cardekho\Scripts\python.exe -m pytest --cov=cardekho --cov-report=term-missing` -> **96 passed, 0 warnings** (`92%` statement coverage)
+  - `.\.venv-cardekho\Scripts\python.exe -m ruff check src tests notebooks/06_Regression_Model_Development.ipynb` -> **All checks passed!** (`0` errors)
+  - `.\.venv-cardekho\Scripts\python.exe -m ruff format --check src tests notebooks/06_Regression_Model_Development.ipynb` -> **All files formatted** (`0` errors)
   - `.\.venv-cardekho\Scripts\python.exe -m pre_commit run --all-files` -> all 9 hooks passed
   - `uv pip check --python .\.venv-cardekho\Scripts\python.exe` -> **166** installed packages compatible
-  - `notebooks/05_Feature_Engineering_and_Preprocessing.ipynb` -> executed cleanly (`10/10` code cells, `0` errors)
+  - `notebooks/06_Regression_Model_Development.ipynb` -> executed cleanly via `nbconvert` (`0` errors; `33/33` CV experiments succeeded; `8` shortlisted candidates evaluated on `validation.csv`)
+  - Provisional Phase 06 Validation Candidate: `P06-25-XGB-BASE-LOG1P` (`val_mae = 100,071.25 INR`, `val_rmse = 643,997.26 INR`, `val_r2 = 0.6767`, `val_mdape = 9.77%`, `0` negative predictions) persisted at `models/provisional_phase06_candidate.joblib` (`models/final_model.joblib` does not exist)
   - Dataset & Split Integrity (unmodified SHA-256 verified):
     - `data/raw/cardekho_dataset.csv`: `72481e7f9dbe00166742504d68fa5be466a0f271271c536316e1bf1af96a38b0`
     - `data/interim/cardekho_cleaned.csv`: `7e31c3276bce9e86d537c2b5737aa90143c556ae29a2c27eb918a74648cafd57`
     - `data/processed/train.csv`: `ee2d325679c0b4bb7ac2066f906010dcaef0022643bd5bc40af6d19ab8dd4f4b`
     - `data/processed/validation.csv`: `38fd7262ef46d0e7bdf4100245cf41d71fc9b840aa1093986127b44649a189f3`
     - `data/processed/test.csv`: `0768be6ed361309d9f421acc50b5d7dbd7802e39ade9e4dbf1a89d3dd8dd9b10`
-  - Models directory (`models/`): contains only `.gitkeep` (`0` final predictive models trained)
-- **Latest Git Commit:** `8e8277e38e9ea61f63789ed81c8939b098629974` on `master` (synced with `origin/master`)
-- **Next Action:** Await formal project-owner approval before starting Phase 06
+- **Latest Git Commit (Before Phase 06 Commit):** `d71903f6eef2a612d8e265e8075647ba4a3d49eb` on `master` (Phase 06 committed locally afterward)
+- **Next Action:** Submit Phase 06 completion report and await formal project-owner approval before starting Phase 07
 - **Last Updated Date:** 2026-12-05

@@ -264,3 +264,26 @@
   - Verified Phase 05 commit `8e8277e` (`8e8277e38e9ea61f63789ed81c8939b098629974`) is pushed to GitHub (`origin/master`).
   - Recorded that project review identified no blocking implementation issues across `src/cardekho/`, tests, notebook outputs, or reports.
   - Confirmed Phase 06 (`Regression Model Development`) remains Not Started and awaits formal project-owner approval.
+
+---
+
+## 2026-12-05 — Phase 06: Regression Model Development & Benchmarking
+
+- **Phase:** Phase 06 (Regression Model Development & Benchmarking)
+- **Work Completed:**
+  - Implemented [`src/cardekho/model_registry.py`](../src/cardekho/model_registry.py) (`ModelExperimentSpec`, `build_estimator_from_spec`, `get_phase06_experiment_registry`) defining `33` rational experiments across all `7` required regression families (`DummyRegressor`, `LinearRegression`, `DecisionTreeRegressor`, `RandomForestRegressor`, `SVR`, `XGBRegressor`, `CatBoostRegressor`) with `raw` INR and `log1p(selling_price)` formulations; passed CatBoost `cat_features` as an immutable `tuple` to preserve `sklearn.base.clone()` invariants in `catboost==1.2.10`.
+  - Implemented [`src/cardekho/modeling.py`](../src/cardekho/modeling.py) (`NativeCategoricalPreprocessor`, `build_preprocessing_for_mode`, `build_model_pipeline`, `extract_fitted_feature_names`) composing Phase 05 transformers inside fold-isolated `Pipeline` + `TransformedTargetRegressor(func=np.log1p, inverse_func=np.expm1)` wrappers.
+  - Implemented [`src/cardekho/model_evaluation.py`](../src/cardekho/model_evaluation.py) (`validate_prediction_array`, `compute_mae`, `compute_rmse`, `compute_r2`, `compute_mdape`, `compute_regression_metrics`, `prepare_modeling_xy`, `verify_train_validation_disjoint`, `evaluate_experiment_cv`, `evaluate_candidate_on_validation`) enforcing exact `11` approved predictors, zero `dq_flag_*`/`record_id`/`selling_price` leakage, non-finite rejection, transparent negative prediction accounting without silent clamping, OOF coverage assertions, and strict `train`/`validation` isolation (`test.csv` never read).
+  - Implemented [`src/cardekho/model_experiments.py`](../src/cardekho/model_experiments.py) (`run_phase06_cv_benchmark`, `select_cv_shortlist`, `run_phase06_validation_comparison`, `select_provisional_champion`, `save_provisional_candidate`, `generate_phase06_figures`, `build_model_benchmark_report`, `build_model_selection_decision_report`, `run_phase06_pipeline`).
+  - Created and executed [`notebooks/06_Regression_Model_Development.ipynb`](../notebooks/06_Regression_Model_Development.ipynb) end-to-end (`33/33` CV experiments succeeded on `train.csv`; `8` shortlisted candidates evaluated on `validation.csv`). Selected `P06-25-XGB-BASE-LOG1P` (`val_mae = 100,071.25 INR`, `val_rmse = 643,997.26 INR`, `val_r2 = 0.6767`, `val_mdape = 9.77%`, `0` negative predictions) as the provisional Phase 06 validation candidate (`models/provisional_phase06_candidate.joblib` & metadata JSON) while keeping `models/final_model.joblib` and `data/processed/test.csv` untouched.
+  - Created `15` comprehensive synthetic/contract unit tests across `tests/test_phase06_modeling.py` and `tests/test_phase06_evaluation.py`, raising the total suite from `81` to `96` passing tests (`92%` coverage).
+  - Generated reports & figures: `reports/model_benchmark_report.md`, `reports/model_selection_decision.md`, `reports/cross_validation_results.csv`, `reports/validation_model_comparison.csv`, `reports/model_experiment_register.csv`, `reports/experiment_log.csv`, `reports/tables/phase06_cv_fold_results.csv`, and `reports/figures/phase06_*.png` (`4` PNG figures).
+  - Updated `docs/DECISIONS.md` (`DEC-018`), `docs/PROJECT_PLAN.md`, `docs/PROJECT_STATUS.md`, and `docs/DEVELOPMENT_LOG.md`.
+- **Commands Executed & Actual Results:**
+  - `.\.venv-cardekho\Scripts\python.exe -m nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=550 notebooks\06_Regression_Model_Development.ipynb` -> exit code `0` (`33/33` CV experiments succeeded, `0` failures)
+  - `.\.venv-cardekho\Scripts\python.exe -m pytest --cov=cardekho --cov-report=term-missing` -> **96 passed, 0 warnings** (`92%` statement coverage)
+  - `.\.venv-cardekho\Scripts\python.exe -m ruff check src tests notebooks/06_Regression_Model_Development.ipynb` -> `All checks passed!`
+  - `.\.venv-cardekho\Scripts\python.exe -m ruff format --check src tests notebooks/06_Regression_Model_Development.ipynb` -> `0` formatting issues
+  - `uv pip check --python .\.venv-cardekho\Scripts\python.exe` -> `166` packages compatible
+  - Verified all dataset & split SHA-256 checksums unchanged; `data/processed/test.csv` untouched; `models/final_model.joblib` absent.
+- **Next Steps:** Commit Phase 06 deliverables locally (`feat: complete phase 06 regression model development`), do not push automatically, and await formal project-owner approval before starting Phase 07.
