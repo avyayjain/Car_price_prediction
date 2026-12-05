@@ -663,3 +663,59 @@ def test_test_csv_checksum_untouched() -> None:
             compute_file_sha256(REPO_ROOT / "models" / "final_model.joblib")
             == EXPECTED_FINAL_MODEL_SHA256
         )
+
+
+def test_streamlit_apptest_persistent_header_presentation_and_explore() -> None:
+    """Verify persistent top header renders across Presentation, Explore, and Focus modes."""
+    theme_css = (REPO_ROOT / "app" / "styles" / "theme.css").read_text(encoding="utf-8")
+    assert ".app-top-header" in theme_css
+    assert "padding-top: 4.5rem !important;" in theme_css
+    assert "visibility: visible;" in theme_css
+    assert "opacity: 1;" in theme_css
+
+    app_path = str(REPO_ROOT / "app" / "Home.py")
+    at = AppTest.from_file(app_path, default_timeout=30)
+    at.run()
+    assert not at.exception
+
+    # Landing (Presentation mode)
+    landing_html = "\n".join(str(el.value) for el in at.markdown)
+    assert "data-testid='app-top-header'" in landing_html
+    assert "CarDekho Used-Car Price Intelligence" in landing_html
+    assert "Presentation Mode" in landing_html
+    assert "Overview" in landing_html
+
+    # Navigate to Chapter 01 in Presentation mode
+    at.button(key="_hero_start_pres").click().run()
+    assert not at.exception
+    assert at.session_state[NAV_INDEX_KEY] == 1
+    assert at.session_state[NAV_MODE_KEY] == MODE_PRESENTATION
+    ch01_html = "\n".join(str(el.value) for el in at.markdown)
+    assert "data-testid='app-top-header'" in ch01_html
+    assert "Presentation Mode" in ch01_html
+    assert "Chapter 01 of 11" in ch01_html
+
+    # Switch to Explore mode and jump to Chapter 07 via sidebar Explore radio
+    at.sidebar.radio(key="_widget_nav_mode").set_value(MODE_EXPLORE).run()
+    assert not at.exception
+    assert at.session_state[NAV_MODE_KEY] == MODE_EXPLORE
+    at.sidebar.radio(key="_widget_explore_chapter").set_value("07 · Tuning & Test").run()
+    assert not at.exception
+    assert at.session_state[NAV_INDEX_KEY] == 7
+    ch07_explore_html = "\n".join(str(el.value) for el in at.markdown)
+    assert "data-testid='app-top-header'" in ch07_explore_html
+    assert "Explore Mode" in ch07_explore_html
+    assert "Chapter 07 of 11" in ch07_explore_html
+
+    # Toggle Focus (distraction-free) view and exit back cleanly
+    at.sidebar.toggle(key="_widget_focus_mode").set_value(True).run()
+    assert not at.exception
+    assert at.session_state[NAV_FOCUS_KEY] is True
+    ch07_focus_html = "\n".join(str(el.value) for el in at.markdown)
+    assert "data-testid='app-top-header'" in ch07_focus_html
+    assert "Focus View" in ch07_focus_html
+    assert "Explore Mode" in ch07_focus_html
+
+    at.button(key="_exit_focus_btn").click().run()
+    assert not at.exception
+    assert at.session_state[NAV_FOCUS_KEY] is False

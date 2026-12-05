@@ -39,6 +39,7 @@ from app.components.navigation import (  # noqa: E402
     render_sidebar_navigation,
     render_top_utility_bar,
 )
+from app.components.presentation_header import render_app_header  # noqa: E402
 
 CHAPTER_RENDERERS: dict[int, Callable[[], None]] = {
     0: landing.render_landing,
@@ -57,17 +58,11 @@ CHAPTER_RENDERERS: dict[int, Callable[[], None]] = {
 
 
 def _load_theme_css() -> None:
-    """Inject editorial CSS and optional distraction-free sidebar hiding."""
+    """Inject editorial CSS stylesheet."""
     css_path = _APP_DIR / "styles" / "theme.css"
     if css_path.exists():
         css = css_path.read_text(encoding="utf-8")
         st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
-
-    if st.session_state.get(NAV_FOCUS_KEY, False):
-        st.markdown(
-            "<style>[data-testid='stSidebar']{display:none !important;}</style>",
-            unsafe_allow_html=True,
-        )
 
 
 def _sync_query_params() -> None:
@@ -100,6 +95,12 @@ def main() -> None:
     _sync_query_params()
     _load_theme_css()
     render_sidebar_navigation()
+    if st.session_state.get(NAV_FOCUS_KEY, False):
+        st.markdown(
+            "<style>[data-testid='stSidebar']{display:none !important;}</style>",
+            unsafe_allow_html=True,
+        )
+    render_app_header()
     render_top_utility_bar()
 
     active_index = int(st.session_state[NAV_INDEX_KEY])
