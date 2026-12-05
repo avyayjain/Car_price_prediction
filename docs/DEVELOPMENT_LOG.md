@@ -75,3 +75,37 @@
   - `ruff format --check src tests` -> **8 files already formatted** (0 errors).
   - `pre_commit run --all-files` -> **9/9 hooks Passed**.
 - **Next Steps:** Re-run final checks after tracking updates, commit as `chore: complete phase 00 project setup`, and submit final Phase 00 report for review.
+
+
+---
+
+## 2026-12-05 — Phase 01: Business Understanding and Dataset Acquisition
+
+- **Phase:** Phase 01 (Business Understanding and Dataset Acquisition)
+- **Work Completed:**
+  - Authored business understanding framework in `notebooks/01_Business_Understanding.ipynb` and `docs/RESEARCH_QUESTIONS_AND_HYPOTHESES.md` (business problem, 3 objectives, stakeholders, 6 research questions, 6 testable hypotheses, scope, assumptions, limitations, evaluation objectives).
+  - Verified source availability at `https://www.kaggle.com/datasets/manishkr1754/cardekho-used-car-data` (Version 2) and downloaded `cardekho_dataset.csv` unchanged via `kagglehub` in an isolated `uv` run into `data/raw/cardekho_dataset.csv` (`1,359,890` bytes; SHA-256 `72481e7f9dbe00166742504d68fa5be466a0f271271c536316e1bf1af96a38b0`).
+  - Updated `configs/config.yaml` (`data.raw_filename: "cardekho_dataset.csv"`).
+  - Registered Jupyter kernel `cardekho-py310` pointing to `.venv-cardekho` (Python `3.10.17`).
+  - Created and executed `notebooks/02_Dataset_Acquisition_and_Initial_Inspection.ipynb` inspecting `(15411, 14)` shape, dtypes, `0` missing values, `0` exact / `167` feature-level duplicates, `selling_price` stats (`mean=774,971.12`, `median=556,000`, `min=40,000`, `max=39,500,000`, `skewness=10.0470`), numeric/categorical summaries, `Unnamed: 0` index column (`0..19543`), and quality concerns (`seats == 0` in 2 rows, `vehicle_age == 0` in 5 rows, `km_driven > 500,000` in 12 rows, `Electric` in 4 rows).
+  - Created/updated `docs/DATA_DICTIONARY.md`, `reports/dataset_source.md`, `reports/dataset_suitability_report.md`, `docs/PROJECT_PLAN.md`, `docs/DECISIONS.md`, `README.md`, and `tests/test_phase01_acquisition.py`.
+- **Files Created:**
+  - `data/raw/cardekho_dataset.csv` (gitignored raw artifact)
+  - `notebooks/01_Business_Understanding.ipynb`, `notebooks/02_Dataset_Acquisition_and_Initial_Inspection.ipynb`
+  - `docs/RESEARCH_QUESTIONS_AND_HYPOTHESES.md`
+  - `reports/dataset_source.md`, `reports/dataset_suitability_report.md`
+  - `tests/test_phase01_acquisition.py`
+- **Files Modified:**
+  - `configs/config.yaml`, `docs/DATA_DICTIONARY.md`, `docs/PROJECT_PLAN.md`, `docs/DECISIONS.md`, `docs/PROJECT_STATUS.md`, `docs/DEVELOPMENT_LOG.md`, `README.md`
+- **Commands Executed:**
+  - `uv run --with kagglehub --python 3.10.17 --no-project python -c "import kagglehub; ..."` -> downloaded version 2 archive (`235,058` bytes)
+  - `Copy-Item ... data\raw\cardekho_dataset.csv` + `Get-FileHash -Algorithm SHA256` -> verified `72481e7f9dbe00166742504d68fa5be466a0f271271c536316e1bf1af96a38b0`
+  - `.\.venv-cardekho\Scripts\python.exe -m ipykernel install --user --name cardekho-py310 --display-name "Python 3.10.17 (cardekho)"` -> exit code 0
+  - `.\.venv-cardekho\Scripts\python.exe -m nbconvert --to notebook --execute --inplace notebooks\01_Business_Understanding.ipynb` -> exit code 0
+  - `.\.venv-cardekho\Scripts\python.exe -m nbconvert --to notebook --execute --inplace notebooks\02_Dataset_Acquisition_and_Initial_Inspection.ipynb` -> exit code 0
+  - `.\.venv-cardekho\Scripts\python.exe -m ruff check src tests` -> `All checks passed!` (exit code 0)
+  - `.\.venv-cardekho\Scripts\python.exe -m ruff format --check src tests` -> `9 files already formatted` (exit code 0)
+  - `.\.venv-cardekho\Scripts\python.exe -m pytest --cov=cardekho --cov-report=term-missing` -> **29 passed, 0 warnings** in `5.03s` (`90%` coverage)
+- **Issues and Resolutions:**
+  - *Issue:* `python -m jupyter nbconvert` initially invoked global Python 3.9 `jupyter-nbconvert.EXE` on `PATH`, failing with `ModuleNotFoundError: No module named 'cardekho'`. *Resolution:* Registered `.venv-cardekho` as kernel `cardekho-py310`, set notebook `kernelspec` metadata to `cardekho-py310`, and invoked `.\.venv-cardekho\Scripts\python.exe -m nbconvert`. Both notebooks then executed cleanly.
+- **Next Steps:** Commit Phase 01 deliverables cleanly, provide Phase 01 completion report, and await approval before Phase 02.

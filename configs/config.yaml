@@ -8,7 +8,7 @@ data:
   raw_dir: "data/raw"
   interim_dir: "data/interim"
   processed_dir: "data/processed"
-  raw_filename: null
+  raw_filename: "cardekho_dataset.csv"
   target_column: "selling_price"
 
 split:

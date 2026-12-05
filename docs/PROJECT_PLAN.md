@@ -6,15 +6,15 @@ Authoritative reference: [`docs/MASTER_DEVELOPMENT_SPEC.md`](MASTER_DEVELOPMENT_
 
 ## Phase Roadmap, Objectives, Deliverables & Acceptance Criteria
 
-### Phase 00: Project Setup and Environment
+### Phase 00: Project Setup and Environment `[COMPLETED — Commit 0ca5547]`
 - **Objectives:** Inspect existing repository and Python environments; preserve existing `.venv` (Python 3.9.6); create dedicated Python 3.10.17 environment (`.venv-cardekho`); establish exact directory structure, importable `cardekho` package, centralized YAML config, structured logging, reproducible dependencies, Ruff/pytest/pre-commit tooling, and core documentation.
 - **Deliverables:** Directory tree with `.gitkeep` placeholders, `src/cardekho/*`, `configs/config.yaml`, `pyproject.toml`, `requirements.txt`, `requirements-dev.txt`, `.gitignore`, `.env.example`, `.pre-commit-config.yaml`, `Makefile`, `LICENSE`, `README.md`, `tests/test_project_setup.py`, and initial `docs/*` files.
 - **Acceptance Criteria:** `cardekho` imports from `src/cardekho`, all dependencies import cleanly on Python 3.10.17, `pytest` passes 100%, `ruff check` and `ruff format --check` pass with zero errors, `.venv` remains untouched, and tracking docs reflect actual verified results.
 
-### Phase 01: Business Understanding and Dataset Acquisition
+### Phase 01: Business Understanding and Dataset Acquisition `[COMPLETED — Pending Approval]`
 - **Objectives:** Formalize business success criteria and pricing intelligence use cases; acquire the CarDekho raw dataset into `data/raw/`; inspect raw schema without data leakage; update `configs/config.yaml` and `docs/DATA_DICTIONARY.md` with observed facts.
-- **Deliverables:** Verified raw CSV in `data/raw/`, updated `docs/DATA_DICTIONARY.md`, dataset acquisition log in `docs/DEVELOPMENT_LOG.md`, and schema validation checks.
-- **Acceptance Criteria:** Raw file integrity verified (row/column counts, checksum/source documented); zero unverified schema assumptions; `DATA_DICTIONARY.md` reflects actual CSV columns.
+- **Deliverables:** Verified raw CSV (`data/raw/cardekho_dataset.csv`), `notebooks/01_Business_Understanding.ipynb`, `notebooks/02_Dataset_Acquisition_and_Initial_Inspection.ipynb`, `docs/RESEARCH_QUESTIONS_AND_HYPOTHESES.md`, `docs/DATA_DICTIONARY.md`, `reports/dataset_source.md`, `reports/dataset_suitability_report.md`, and `tests/test_phase01_acquisition.py`.
+- **Acceptance Criteria:** Raw file integrity verified (`15,411 × 14`, byte size and SHA-256 checksum documented); zero unverified schema assumptions; executed notebooks succeed reproducibly; `DATA_DICTIONARY.md` reflects actual CSV columns.
 
 ### Phase 02: Data Understanding and Exploratory Data Analysis (EDA)
 - **Objectives:** Profile distributions, missingness, duplicates, outliers, unit inconsistencies, target (`selling_price`) skewness, age/depreciation patterns, and brand resale signals.

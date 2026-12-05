@@ -1,22 +1,22 @@
 # Project Status — CarDekho Used-Car Price Intelligence
 
-- **Current Phase:** Phase 00 — Project Setup and Environment (Housekeeping Completed; Initial Commit Ready)
-- **Overall Status:** Phase 00 Complete (Awaiting Phase 01 Approval)
+- **Current Phase:** Phase 01 — Business Understanding and Dataset Acquisition (Completed; awaiting review & Phase 02 approval)
+- **Overall Status:** Phase 01 Complete (Pending Project-Owner Approval)
 - **Completed Phases:**
-  - Phase 00: Project Setup and Environment
+  - Phase 00: Project Setup and Environment (`0ca55479a25cf643f0c8374eddf6ce11417b94ee`)
+  - Phase 01: Business Understanding and Dataset Acquisition
 - **Current Tasks:**
-  - Phase 00 Git initialization, pre-commit verification, warning resolution, and out-of-root verification completed
+  - Phase 01 completion report submitted for project-owner review
 - **Pending Tasks:**
-  - Phase 01: Business Understanding and Dataset Acquisition (awaiting project-owner approval)
+  - Phase 02: Data Understanding and Exploratory Data Analysis (awaiting Phase 01 approval)
 - **Blockers:**
-  - Awaiting project-owner approval before starting Phase 01
+  - Awaiting project-owner approval before starting Phase 02
 - **Latest Test Results:**
-  - `pytest --cov=cardekho --cov-report=term-missing` (in repo root): **26 passed, 0 warnings** in 5.22s (`90%` statement coverage on `src/cardekho`)
-  - `pytest` (executed from outside repo root `C:\Users\avyay\AppData\Local\Temp`): **26 passed, 0 warnings** in 3.01s
+  - `pytest --cov=cardekho --cov-report=term-missing`: **29 passed, 0 warnings** in 5.03s (`90%` statement coverage on `src/cardekho`)
   - `ruff check src tests`: **All checks passed** (0 errors)
-  - `ruff format --check src tests`: **8 files already formatted** (0 errors)
-  - `pre-commit run --all-files`: **All 9 hooks Passed** (`trim trailing whitespace`, `fix end of files`, `check yaml`, `check toml`, `check for added large files`, `check for merge conflicts`, `detect private key`, `ruff`, `ruff-format`)
-  - `uv pip check`: **Checked 166 packages — All installed packages are compatible**
-- **Latest Git Commit:** `chore: complete phase 00 project setup` (initial commit on `master`)
-- **Next Action:** Review final Phase 00 report and authorize Phase 01 (Business Understanding and Dataset Acquisition)
+  - `ruff format --check src tests`: **9 files already formatted** (0 errors)
+  - Executed notebooks (`01_Business_Understanding.ipynb`, `02_Dataset_Acquisition_and_Initial_Inspection.ipynb`): both executed cleanly with `nbconvert --execute` (exit code 0)
+  - Raw dataset integrity: `data/raw/cardekho_dataset.csv` (`1,359,890` bytes, `15,411 × 14`, SHA-256 `72481e7f9dbe00166742504d68fa5be466a0f271271c536316e1bf1af96a38b0`) verified unmodified
+- **Latest Git Commit:** Phase 01 commit pending on `master` (baseline `0ca55479a25cf643f0c8374eddf6ce11417b94ee`)
+- **Next Action:** Review Phase 01 completion report and authorize Phase 02 (Data Understanding and Exploratory Data Analysis)
 - **Last Updated Date:** 2026-12-05

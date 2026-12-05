@@ -8,7 +8,7 @@ A reproducible, modular, and academically defensible machine learning system for
 
 **CarDekho Used-Car Price Intelligence** (`cardekho`) follows the CRISP-DM lifecycle across ten structured phases (Phase 00 through Phase 09), enforcing strict train/validation/test isolation, centralized YAML configuration, unit testing, code-quality checks, and experiment tracking.
 
-> **Current Stage:** Phase 00 (Project Setup and Environment). Dataset acquisition, exploratory data analysis, and model training are intentionally deferred to subsequent phases.
+> **Current Stage:** Phase 01 (Business Understanding and Dataset Acquisition). Deep EDA, cleaning, splitting, and model training begin in subsequent approved phases.
 
 ---
 
@@ -167,18 +167,22 @@ The Streamlit application (`app/streamlit_app.py`) will be built in **Phase 09**
 
 ## 10. Dataset Acquisition Instructions
 
-Dataset acquisition is scheduled for **Phase 01 (Business Understanding and Dataset Acquisition)** and is **not** executed during Phase 00.
+The dataset was acquired in **Phase 01** from Kaggle (`manishkr1754/cardekho-used-car-data`, Version 2):
 
-When Phase 01 begins:
-1. Obtain the approved CarDekho used-car CSV dataset (either via manual download or Kaggle API using local `.env` credentials—never commit credentials or raw CSVs).
-2. Place the raw CSV file inside `data/raw/`.
-3. Update `data.raw_filename` in `configs/config.yaml` and document exact column schemas in `docs/DATA_DICTIONARY.md` after inspecting the actual CSV.
+- **Source URL:** https://www.kaggle.com/datasets/manishkr1754/cardekho-used-car-data
+- **Local Raw File (untracked by Git):** `data/raw/cardekho_dataset.csv` (`15,411` rows × `14` columns, `1,359,890` bytes)
+- **SHA-256 Checksum:** `72481e7f9dbe00166742504d68fa5be466a0f271271c536316e1bf1af96a38b0`
+
+To reproduce dataset acquisition locally without altering the repository:
+1. Download `cardekho_dataset.csv` from the Kaggle URL above (or via `kagglehub.dataset_download("manishkr1754/cardekho-used-car-data")`).
+2. Place `cardekho_dataset.csv` inside `data/raw/` (configured via `data.raw_filename: "cardekho_dataset.csv"` in `configs/config.yaml`).
+3. Verify the SHA-256 checksum and inspect the schema via `notebooks/02_Dataset_Acquisition_and_Initial_Inspection.ipynb` and `docs/DATA_DICTIONARY.md`.
 
 ---
 
 ## 11. Project Limitations
 
-- **Current Phase Limitation:** Phase 00 establishes engineering scaffolding only; no dataset has been inspected, cleaned, or modeled yet.
+- **Current Phase Limitation:** Through Phase 01, only business framing, dataset acquisition, and read-only schema inspection have been performed; EDA, cleaning, splitting, and modeling begin in subsequent approved phases.
 - **Geographic & Temporal Scope:** Predictions will reflect historical Indian used-car listings represented in the CarDekho dataset once acquired, and may not generalize outside those vehicle segments, cities, or market periods without periodic retraining.
 - **Listing vs. Transaction Price:** Listing-based datasets reflect advertised selling/asking prices rather than unobserved final negotiated transaction prices unless explicitly documented in the source dataset.
 - **Platform Note:** `Makefile` `clean` target uses POSIX shell commands (`rm`, `find`); Windows users should run the explicit PowerShell equivalents documented above.

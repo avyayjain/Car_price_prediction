@@ -51,3 +51,11 @@ This log records significant technical, tooling, and methodological decisions ma
 - **Context:** Initial `pytest` execution surfaced 923 deprecation warnings: 14 `PyparsingDeprecationWarning`s from `matplotlib==3.9.4` with `pyparsing==3.3.3`, and 909 NumPy 2.0 `DeprecationWarning`s (`np.dtype(np.inexact)` / `np.floating`) from `shap==0.46.0` with `numpy==2.0.2`.
 - **Decision:** Upgrade `matplotlib` to `3.10.9` and `shap` to `0.49.1` (instead of suppressing warnings) and update `requirements.txt`, `pyproject.toml`, and `README.md`.
 - **Rationale:** Resolves root causes upstream while remaining fully compatible with Python `3.10.17`, `numpy==2.0.2`, `scipy==1.14.1`, `scikit-learn==1.6.1`, `catboost==1.2.10`, and `xgboost==2.1.4` (`uv pip check` reports 166 compatible packages; `pytest` runs with 0 warnings).
+
+## DEC-007: Preserve Raw Kaggle Filename (`cardekho_dataset.csv`) & Immutability in `data/raw/`
+- **Date:** 2026-12-05
+- **Phase:** Phase 01
+- **Status:** Approved
+- **Context:** The Kaggle source `manishkr1754/cardekho-used-car-data` (Version 2) distributes `cardekho_dataset.csv` (`1,359,890` bytes, `15,411 × 14`).
+- **Decision:** Store the file unchanged under `data/raw/cardekho_dataset.csv` (preserving the original filename), set `data.raw_filename: "cardekho_dataset.csv"` in `configs/config.yaml`, and enforce read-only SHA-256 checksum verification (`72481e7f9dbe00166742504d68fa5be466a0f271271c536316e1bf1af96a38b0`) in `tests/test_phase01_acquisition.py`.
+- **Rationale:** Preserves exact provenance and prevents accidental mutation of the raw source file across subsequent phases.
