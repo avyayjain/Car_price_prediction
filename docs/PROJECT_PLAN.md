@@ -16,15 +16,15 @@ Authoritative reference: [`docs/MASTER_DEVELOPMENT_SPEC.md`](MASTER_DEVELOPMENT_
 - **Deliverables:** Verified raw CSV (`data/raw/cardekho_dataset.csv`), `notebooks/01_Business_Understanding.ipynb`, `notebooks/02_Dataset_Acquisition_and_Initial_Inspection.ipynb`, `docs/RESEARCH_QUESTIONS_AND_HYPOTHESES.md`, `docs/DATA_DICTIONARY.md`, `reports/dataset_source.md`, `reports/dataset_suitability_report.md`, and `tests/test_phase01_acquisition.py`.
 - **Acceptance Criteria:** Raw file integrity verified (`15,411 × 14`, byte size and SHA-256 checksum documented); zero unverified schema assumptions; executed notebooks succeed reproducibly; `DATA_DICTIONARY.md` reflects actual CSV columns.
 
-### Phase 02: Data Understanding and Exploratory Data Analysis (EDA) `[COMPLETED — Pending Approval]`
+### Phase 02: Data Understanding and Exploratory Data Analysis (EDA) `[COMPLETED — Commit cb6cb7f / 54977db]`
 - **Objectives:** Profile distributions, missingness, duplicates, outliers, unit inconsistencies, target (`selling_price`) skewness, age/depreciation patterns, brand resale signals, and all 7 flagged data-quality anomalies without altering raw data.
 - **Deliverables:** Read-only helper module `src/cardekho/eda.py`, unit tests `tests/test_eda.py`, executed notebook `notebooks/03_Exploratory_Data_Analysis.ipynb` (Sections A–H), `22` summary CSV tables in `reports/tables/`, `12` static PNG figures + `1` interactive HTML chart in `reports/figures/`, `reports/eda_findings.md`, and `reports/data_quality_issue_register.md`.
 - **Acceptance Criteria:** All findings backed by executed notebook/script outputs; raw CSV SHA-256 verified unchanged; anomalies and Phase 03 preparation implications explicitly catalogued in `reports/data_quality_issue_register.md`, `docs/DATA_DICTIONARY.md`, and `docs/DECISIONS.md`.
 
-### Phase 03: Data Cleaning and Preparation
-- **Objectives:** Implement deterministic, testable cleaning functions in `src/cardekho/` (string-to-numeric unit parsing, duplicate handling, invalid record filtering, consistent brand/model extraction) without fitting data-dependent imputers/scalers across split boundaries.
-- **Deliverables:** Modular cleaning module(s), unit tests covering edge cases, interim cleaned dataset in `data/interim/`, and updated `docs/DATA_DICTIONARY.md`.
-- **Acceptance Criteria:** Cleaning pipeline is deterministic, idempotent, and covered by passing unit tests.
+### Phase 03: Data Cleaning and Preparation `[COMPLETED — Pending Approval]`
+- **Objectives:** Implement deterministic, idempotent, testable cleaning functions in `src/cardekho/` handling `DQ-01` through `DQ-07` without mutating raw data or fitting data-dependent imputers/scalers across split boundaries.
+- **Deliverables:** Modular cleaning modules (`src/cardekho/cleaning_rules.py`, `cleaning_validation.py`, `cleaning.py`), unit/edge-case/integration tests (`tests/test_cleaning.py`), gitignored interim dataset (`data/interim/cardekho_cleaned.csv`, `15,244 × 17`), audit reports (`reports/cleaning_report.md`, `duplicate_audit.csv`, `odometer_anomaly_audit.csv`, `category_normalisation_mapping.csv`, `figures/cleaning_before_after_summary.png`), and updated `docs/DATA_DICTIONARY.md` / `docs/DECISIONS.md`.
+- **Acceptance Criteria:** Cleaning pipeline is deterministic, idempotent (`f(f(x)) == f(x)`), verified against unaltered raw SHA-256, and covered by passing unit & edge-case tests.
 
 ### Phase 04: Train/Validation/Test Splitting and Feature Engineering
 - **Objectives:** Perform reproducible 70% / 15% / 15% split (`random_state=42`, checking price-quantile stratification bin sizes); engineer domain features (vehicle age, annual usage, brand tier, engine/power/mileage ratios, etc.) safely inside pipeline/transform boundaries.

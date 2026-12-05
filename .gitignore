@@ -42,6 +42,7 @@ data/processed/*
 *.xlsx
 !reports/experiment_log.csv
 !reports/tables/*.csv
+!reports/*.csv
 
 # Generated model artifacts and training logs
 models/*

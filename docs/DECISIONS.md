@@ -75,3 +75,43 @@ This log records significant technical, tooling, and methodological decisions ma
 - **Context:** Root `.gitignore` originally ignored all `*.csv` files except `!reports/experiment_log.csv`, which inadvertently excluded Phase 02 EDA summary CSV tables in `reports/tables/` while `reports/figures/*.png` were tracked.
 - **Decision:** Add `!reports/tables/*.csv` to `.gitignore` so non-sensitive, aggregated EDA and evaluation tables under `reports/tables/` are version-controlled, while `data/raw/*`, `data/interim/*`, `data/processed/*`, and arbitrary `*.csv` files remain strictly ignored.
 - **Rationale:** Keeps analytical tables reproducible and paired with `reports/figures/` and `reports/eda_findings.md` without risking dataset leakage into Git.
+
+## DEC-010: Pre-Phase-03 Environment Reconciliation Completed
+- **Date:** 2026-12-05
+- **Phase:** Pre-Phase-03 Reconciliation / Phase 03 Start
+- **Status:** Approved & Completed (Confirmed by Project Owner)
+- **Context:** Following Phase 02 (`cb6cb7f`), `requirements.txt` pins were restored to the Phase 00 baseline (`0ca55479a25cf643f0c8374eddf6ce11417b94ee`) in `54977db`, and `.venv-cardekho` was rebuilt on Python `3.10.17` from `requirements-dev.txt` with editable `cardekho` while preserving `.venv` untouched.
+- **Decision:** Restore `.venv-cardekho` (Python `3.10.17`) as the active reproducible project environment (`uv pip check`: `166` compatible packages; `cardekho-py310` Jupyter kernel and `.git/hooks/pre-commit` rebound to `.venv-cardekho`), retain `DEC-008` in history for transparency, and proceed with Phase 03 as approved.
+- **Rationale:** Re-establishes full Phase 00 dependency pin reproducibility before data cleaning and downstream modeling.
+
+## DEC-011: Pre-Split Deterministic Deduplication & Non-Destructive Canonicalization (`DQ-01`, `DQ-02`, `DQ-07`)
+- **Date:** 2026-12-05
+- **Phase:** Phase 03
+- **Status:** Approved / Implemented
+- **Context:** `Unnamed: 0` (`DQ-01`) is an exported upstream row index (`0..19,543`) that masks `167` duplicate listings across `162` identical feature+target groups (`DQ-02`), while `car_name` (`DQ-07`) is `100%` identical to `brand + " " + model` (`15,411/15,411`) and `brand` contains `'ISUZU'` (`2` rows) alongside `'Isuzu'` (`8` rows).
+- **Decision:** Drop `Unnamed: 0` immediately; verify `car_name == brand + " " + model` and drop `car_name`; apply non-destructive canonicalization (`ISUZU -> Isuzu`, preserving acronyms/hyphens such as `BMW`, `MG`, `Mercedes-AMG`, `Rolls-Royce`, and all `model` strings); then deduplicate deterministically using `keep="first"` across the 12 domain columns (`15,411 -> 15,244` rows), writing `reports/duplicate_audit.csv` and `reports/category_normalisation_mapping.csv`.
+- **Rationale:** Prevents train/validation/test split leakage across identical listings while keeping every transformation 100% deterministic, idempotent, and auditable.
+
+## DEC-012: Defer Imputation of Invalid `seats == 0` (`DQ-03`) to Training-Only Pipelines
+- **Date:** 2026-12-05
+- **Phase:** Phase 03
+- **Status:** Approved / Implemented
+- **Context:** Two post-dedup listings (`Honda City`, `Nissan Kicks`) report physically impossible `seats == 0`.
+- **Decision:** Convert `seats == 0` deterministically to `np.nan` during Phase 03 cleaning without performing global or model-level imputation in the interim CSV.
+- **Rationale:** Preserves split hygiene so Phase 04/06 `ColumnTransformer` pipelines fit imputers strictly on training partitions without leakage or hardcoded assumptions.
+
+## DEC-013: Preserve Uncertain Odometer Anomalies, Zero-Age Cars, and `Electric` Camry Labels with `dq_flag_*` Audit Columns (`DQ-04`, `DQ-05`, `DQ-06`)
+- **Date:** 2026-12-05
+- **Phase:** Phase 03
+- **Status:** Approved / Implemented
+- **Context:** Post-dedup data includes `4` `vehicle_age == 0` listings (`1` with `30,000` km), `12` listings with `km_driven > 500,000` (max `3,800,000` km), `22` listings where `km_driven == selling_price`, and `4` `Toyota Camry` listings (`2,494` cc) labeled `fuel_type == 'Electric'`. Deleting or overwriting these values before Phase 04/06 risks hiding real-world noise or injecting speculative labels.
+- **Decision:** Retain all original `vehicle_age`, `km_driven`, `fuel_type`, and `selling_price` (INR) values untouched, add five explicit boolean audit columns prefixed `dq_flag_*` (`dq_flag_age_zero_high_km`, `dq_flag_km_gt_500k`, `dq_flag_km_eq_selling_price`, `dq_flag_km_extreme_1m`, `dq_flag_electric_review`), and write `reports/odometer_anomaly_audit.csv`.
+- **Rationale:** Enables transparent, reproducible sensitivity and ablation comparisons in Phase 06 while keeping raw domain measurements and the INR target uncorrupted. Downstream Phase 04 feature selection must treat `dq_flag_*` strictly as audit markers unless explicitly evaluated.
+
+## DEC-014: Track Phase 03 Root Report Audit CSVs (`!reports/*.csv`) in `.gitignore`
+- **Date:** 2026-12-05
+- **Phase:** Phase 03
+- **Status:** Approved / Implemented
+- **Context:** Phase 03 generates three small audit CSVs directly under `reports/` (`duplicate_audit.csv`, `odometer_anomaly_audit.csv`, `category_normalisation_mapping.csv`), whereas `.gitignore` previously allowed only `!reports/experiment_log.csv` and `!reports/tables/*.csv`.
+- **Decision:** Add `!reports/*.csv` to `.gitignore` so report-level audit CSVs are version-controlled while `data/raw/*`, `data/interim/*`, and `data/processed/*` remain strictly ignored.
+- **Rationale:** Keeps cleaning provenance and audit trails reproducible alongside `reports/cleaning_report.md` without exposing dataset files in Git.

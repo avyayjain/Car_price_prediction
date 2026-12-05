@@ -138,3 +138,34 @@
   - `.\.venv\Scripts\python.exe -m pytest --cov=cardekho --cov-report=term-missing` -> **36 passed, 0 warnings** in `5.37s` (`91%` statement coverage)
   - `uv pip check --python .\.venv\Scripts\python.exe` -> `168` packages checked; surfaced `10` version-pin mismatches between `.venv`'s unpinned runtime installs and `pyproject.toml` `==` pins (documented in `DEC-008`)
 - **Next Steps:** Run `pre-commit run --all-files`, commit Phase 02 deliverables, deliver the Phase 02 completion report, and await project-owner approval before starting Phase 03.
+
+
+---
+
+## 2026-12-05 — Pre-Phase-03 Reconciliation & Phase 03: Data Cleaning and Preparation
+
+- **Phase:** Pre-Phase-03 Environment Reconciliation + Phase 03 (Data Cleaning and Preparation)
+- **Work Completed:**
+  - Verified restored Phase 00 dependency pins (`54977db`) and rebuilt `.venv-cardekho` (Python `3.10.17`, `166` compatible packages via `uv pip check`, `cardekho==0.1.0` editable installed, `cardekho-py310` kernel & `.git/hooks/pre-commit` rebound; `.venv` untouched), logged in `DEC-010`.
+  - Implemented modular, deterministic, and idempotent Phase 03 cleaning architecture in `src/cardekho/`:
+    - `src/cardekho/cleaning_rules.py`: SHA-256 integrity checks, strict/idempotent schema checks, whitespace/empty-string normalization, finite/non-negative/positive-target numeric validation, `DQ-01` (`Unnamed: 0` audit & removal), `DQ-07` (`car_name == brand + " " + model` verification/drop + `ISUZU -> Isuzu` canonicalization preserving `BMW`, `MG`, `Mercedes-AMG`, `Rolls-Royce`, and all `model` strings), `DQ-02` (deterministic `keep="first"` deduplication across 12 domain columns), `DQ-03` (`seats == 0 -> np.nan` without global imputation), `DQ-04` (`vehicle_age == 0` retention + `dq_flag_age_zero_high_km`), `DQ-05` (raw `km_driven` retention + `dq_flag_km_gt_500k`, `dq_flag_km_eq_selling_price`, `dq_flag_km_extreme_1m`), `DQ-06` (raw `'Electric'` retention + `dq_flag_electric_review`).
+    - `src/cardekho/cleaning_validation.py`: Post-cleaning structural, dtype, missingness, duplicate, and INR-target preservation validator (`validate_cleaned_dataset`).
+    - `src/cardekho/cleaning.py`: `clean_cardekho_with_audit`, `clean_cardekho_dataframe`, `generate_cleaning_summary_figure`, `build_cleaning_report`, and `run_cleaning_pipeline` CLI (`python -m cardekho.cleaning`).
+  - Added `!reports/*.csv` to `.gitignore` (`DEC-014`) so Phase 03 audit CSVs under `reports/` are tracked while `data/raw/*` and `data/interim/*` stay ignored.
+  - Executed `python -m cardekho.cleaning`, generating gitignored `data/interim/cardekho_cleaned.csv` (`15,244 × 17`, SHA-256 `7e31c3276bce9e86d537c2b5737aa90143c556ae29a2c27eb918a74648cafd57`), `reports/cleaning_report.md`, `reports/duplicate_audit.csv` (`329` rows across `162` groups), `reports/odometer_anomaly_audit.csv` (`30` rows), `reports/category_normalisation_mapping.csv` (`162` rows), and `reports/figures/cleaning_before_after_summary.png`.
+  - Created 7 unit, edge-case, validation, and integration tests in `tests/test_cleaning.py`.
+  - Updated `docs/DATA_DICTIONARY.md`, `docs/DECISIONS.md` (`DEC-010`–`DEC-014`), `docs/PROJECT_PLAN.md`, `docs/PROJECT_STATUS.md`, and `docs/DEVELOPMENT_LOG.md`.
+- **Files Created:**
+  - `src/cardekho/cleaning_rules.py`, `src/cardekho/cleaning_validation.py`, `src/cardekho/cleaning.py`
+  - `tests/test_cleaning.py`
+  - `data/interim/cardekho_cleaned.csv` (gitignored)
+  - `reports/cleaning_report.md`, `reports/duplicate_audit.csv`, `reports/odometer_anomaly_audit.csv`, `reports/category_normalisation_mapping.csv`, `reports/figures/cleaning_before_after_summary.png`
+- **Files Modified:**
+  - `.gitignore`, `docs/DATA_DICTIONARY.md`, `docs/DECISIONS.md`, `docs/PROJECT_PLAN.md`, `docs/PROJECT_STATUS.md`, `docs/DEVELOPMENT_LOG.md`
+- **Commands Executed:**
+  - `.\.venv-cardekho\Scripts\python.exe -m cardekho.cleaning` -> exit code 0 (`15,411 × 14 -> 15,244 × 17`; raw SHA-256 verified unchanged)
+  - `.\.venv-cardekho\Scripts\python.exe -m ruff check src tests` -> `All checks passed!` (exit code 0)
+  - `.\.venv-cardekho\Scripts\python.exe -m ruff format --check src tests` -> `15 files already formatted` (exit code 0)
+  - `.\.venv-cardekho\Scripts\python.exe -m pytest --cov=cardekho --cov-report=term-missing` -> **43 passed, 0 warnings** in `8.06s` (`94%` statement coverage)
+  - `uv pip check --python .\.venv-cardekho\Scripts\python.exe` -> `166` packages compatible (exit code 0)
+- **Next Steps:** Run `pre-commit run --all-files`, commit Phase 03 deliverables (`feat: complete phase 03 data cleaning and preparation`), submit Phase 03 completion report, and await project-owner approval before starting Phase 04.

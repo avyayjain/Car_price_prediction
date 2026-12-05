@@ -1,0 +1,163 @@
+column_name,raw_value,canonical_value,row_count,changed,rule_note
+brand,Audi,Audi,192,False,Preserved canonical brand label
+brand,BMW,BMW,439,False,Preserved canonical brand label
+brand,Bentley,Bentley,3,False,Preserved canonical brand label
+brand,Datsun,Datsun,170,False,Preserved canonical brand label
+brand,Ferrari,Ferrari,1,False,Preserved canonical brand label
+brand,Force,Force,1,False,Preserved canonical brand label
+brand,Ford,Ford,790,False,Preserved canonical brand label
+brand,Honda,Honda,1485,False,Preserved canonical brand label
+brand,Hyundai,Hyundai,2982,False,Preserved canonical brand label
+brand,ISUZU,Isuzu,2,True,DQ-07 case canonicalization (ISUZU -> Isuzu)
+brand,Isuzu,Isuzu,8,False,Preserved canonical brand label
+brand,Jaguar,Jaguar,59,False,Preserved canonical brand label
+brand,Jeep,Jeep,41,False,Preserved canonical brand label
+brand,Kia,Kia,32,False,Preserved canonical brand label
+brand,Land Rover,Land Rover,51,False,Preserved canonical brand label
+brand,Lexus,Lexus,10,False,Preserved canonical brand label
+brand,MG,MG,19,False,Preserved canonical brand label
+brand,Mahindra,Mahindra,1011,False,Preserved canonical brand label
+brand,Maruti,Maruti,4992,False,Preserved canonical brand label
+brand,Maserati,Maserati,2,False,Preserved canonical brand label
+brand,Mercedes-AMG,Mercedes-AMG,1,False,Preserved canonical brand label
+brand,Mercedes-Benz,Mercedes-Benz,337,False,Preserved canonical brand label
+brand,Mini,Mini,17,False,Preserved canonical brand label
+brand,Nissan,Nissan,11,False,Preserved canonical brand label
+brand,Porsche,Porsche,21,False,Preserved canonical brand label
+brand,Renault,Renault,536,False,Preserved canonical brand label
+brand,Rolls-Royce,Rolls-Royce,1,False,Preserved canonical brand label
+brand,Skoda,Skoda,334,False,Preserved canonical brand label
+brand,Tata,Tata,430,False,Preserved canonical brand label
+brand,Toyota,Toyota,793,False,Preserved canonical brand label
+brand,Volkswagen,Volkswagen,620,False,Preserved canonical brand label
+brand,Volvo,Volvo,20,False,Preserved canonical brand label
+seller_type,Dealer,Dealer,9539,False,Preserved canonical seller_type label
+seller_type,Individual,Individual,5699,False,Preserved canonical seller_type label
+seller_type,Trustmark Dealer,Trustmark Dealer,173,False,Preserved canonical seller_type label
+fuel_type,CNG,CNG,301,False,Preserved canonical fuel_type label
+fuel_type,Diesel,Diesel,7419,False,Preserved canonical fuel_type label
+fuel_type,Electric,Electric,4,False,Preserved raw 'Electric' label; flagged via dq_flag_electric_review (DQ-06)
+fuel_type,LPG,LPG,44,False,Preserved canonical fuel_type label
+fuel_type,Petrol,Petrol,7643,False,Preserved canonical fuel_type label
+transmission_type,Automatic,Automatic,3186,False,Preserved canonical transmission_type label
+transmission_type,Manual,Manual,12225,False,Preserved canonical transmission_type label
+model,3,3,152,False,Preserved model string (no collision after brand canonicalization)
+model,5,5,118,False,Preserved model string (no collision after brand canonicalization)
+model,6,6,18,False,Preserved model string (no collision after brand canonicalization)
+model,7,7,37,False,Preserved model string (no collision after brand canonicalization)
+model,A4,A4,99,False,Preserved model string (no collision after brand canonicalization)
+model,A6,A6,64,False,Preserved model string (no collision after brand canonicalization)
+model,A8,A8,6,False,Preserved model string (no collision after brand canonicalization)
+model,Alto,Alto,778,False,Preserved model string (no collision after brand canonicalization)
+model,Altroz,Altroz,1,False,Preserved model string (no collision after brand canonicalization)
+model,Alturas,Alturas,3,False,Preserved model string (no collision after brand canonicalization)
+model,Amaze,Amaze,362,False,Preserved model string (no collision after brand canonicalization)
+model,Aspire,Aspire,65,False,Preserved model string (no collision after brand canonicalization)
+model,Aura,Aura,1,False,Preserved model string (no collision after brand canonicalization)
+model,Baleno,Baleno,364,False,Preserved model string (no collision after brand canonicalization)
+model,Bolero,Bolero,211,False,Preserved model string (no collision after brand canonicalization)
+model,C,C,1,False,Preserved model string (no collision after brand canonicalization)
+model,C-Class,C-Class,118,False,Preserved model string (no collision after brand canonicalization)
+model,CLS,CLS,9,False,Preserved model string (no collision after brand canonicalization)
+model,CR,CR,3,False,Preserved model string (no collision after brand canonicalization)
+model,CR-V,CR-V,28,False,Preserved model string (no collision after brand canonicalization)
+model,Camry,Camry,36,False,Preserved model string (no collision after brand canonicalization)
+model,Carnival,Carnival,4,False,Preserved model string (no collision after brand canonicalization)
+model,Cayenne,Cayenne,16,False,Preserved model string (no collision after brand canonicalization)
+model,Celerio,Celerio,237,False,Preserved model string (no collision after brand canonicalization)
+model,Ciaz,Ciaz,346,False,Preserved model string (no collision after brand canonicalization)
+model,City,City,757,False,Preserved model string (no collision after brand canonicalization)
+model,Civic,Civic,59,False,Preserved model string (no collision after brand canonicalization)
+model,Compass,Compass,39,False,Preserved model string (no collision after brand canonicalization)
+model,Continental,Continental,3,False,Preserved model string (no collision after brand canonicalization)
+model,Cooper,Cooper,17,False,Preserved model string (no collision after brand canonicalization)
+model,Creta,Creta,336,False,Preserved model string (no collision after brand canonicalization)
+model,D-Max,D-Max,7,False,Preserved model string (no collision after brand canonicalization)
+model,Duster,Duster,218,False,Preserved model string (no collision after brand canonicalization)
+model,Dzire LXI,Dzire LXI,2,False,Preserved model string (no collision after brand canonicalization)
+model,Dzire VXI,Dzire VXI,17,False,Preserved model string (no collision after brand canonicalization)
+model,Dzire ZXI,Dzire ZXI,4,False,Preserved model string (no collision after brand canonicalization)
+model,E-Class,E-Class,125,False,Preserved model string (no collision after brand canonicalization)
+model,ES,ES,6,False,Preserved model string (no collision after brand canonicalization)
+model,Ecosport,Ecosport,374,False,Preserved model string (no collision after brand canonicalization)
+model,Eeco,Eeco,125,False,Preserved model string (no collision after brand canonicalization)
+model,Elantra,Elantra,50,False,Preserved model string (no collision after brand canonicalization)
+model,Endeavour,Endeavour,47,False,Preserved model string (no collision after brand canonicalization)
+model,Ertiga,Ertiga,343,False,Preserved model string (no collision after brand canonicalization)
+model,F-PACE,F-PACE,3,False,Preserved model string (no collision after brand canonicalization)
+model,Figo,Figo,271,False,Preserved model string (no collision after brand canonicalization)
+model,Fortuner,Fortuner,187,False,Preserved model string (no collision after brand canonicalization)
+model,Freestyle,Freestyle,33,False,Preserved model string (no collision after brand canonicalization)
+model,GL-Class,GL-Class,36,False,Preserved model string (no collision after brand canonicalization)
+model,GLS,GLS,12,False,Preserved model string (no collision after brand canonicalization)
+model,GO,GO,85,False,Preserved model string (no collision after brand canonicalization)
+model,GTC4Lusso,GTC4Lusso,1,False,Preserved model string (no collision after brand canonicalization)
+model,Ghibli,Ghibli,1,False,Preserved model string (no collision after brand canonicalization)
+model,Ghost,Ghost,1,False,Preserved model string (no collision after brand canonicalization)
+model,Glanza,Glanza,8,False,Preserved model string (no collision after brand canonicalization)
+model,Grand,Grand,580,False,Preserved model string (no collision after brand canonicalization)
+model,Gurkha,Gurkha,1,False,Preserved model string (no collision after brand canonicalization)
+model,Harrier,Harrier,21,False,Preserved model string (no collision after brand canonicalization)
+model,Hector,Hector,19,False,Preserved model string (no collision after brand canonicalization)
+model,Hexa,Hexa,41,False,Preserved model string (no collision after brand canonicalization)
+model,Ignis,Ignis,73,False,Preserved model string (no collision after brand canonicalization)
+model,Innova,Innova,545,False,Preserved model string (no collision after brand canonicalization)
+model,Jazz,Jazz,175,False,Preserved model string (no collision after brand canonicalization)
+model,KUV,KUV,66,False,Preserved model string (no collision after brand canonicalization)
+model,KUV100,KUV100,27,False,Preserved model string (no collision after brand canonicalization)
+model,KWID,KWID,306,False,Preserved model string (no collision after brand canonicalization)
+model,Kicks,Kicks,8,False,Preserved model string (no collision after brand canonicalization)
+model,MUX,MUX,3,False,Preserved model string (no collision after brand canonicalization)
+model,Macan,Macan,2,False,Preserved model string (no collision after brand canonicalization)
+model,Marazzo,Marazzo,24,False,Preserved model string (no collision after brand canonicalization)
+model,NX,NX,2,False,Preserved model string (no collision after brand canonicalization)
+model,Nexon,Nexon,85,False,Preserved model string (no collision after brand canonicalization)
+model,Octavia,Octavia,59,False,Preserved model string (no collision after brand canonicalization)
+model,Panamera,Panamera,3,False,Preserved model string (no collision after brand canonicalization)
+model,Polo,Polo,373,False,Preserved model string (no collision after brand canonicalization)
+model,Q7,Q7,23,False,Preserved model string (no collision after brand canonicalization)
+model,Quattroporte,Quattroporte,1,False,Preserved model string (no collision after brand canonicalization)
+model,RX,RX,2,False,Preserved model string (no collision after brand canonicalization)
+model,Rapid,Rapid,182,False,Preserved model string (no collision after brand canonicalization)
+model,RediGO,RediGO,75,False,Preserved model string (no collision after brand canonicalization)
+model,Rover,Rover,51,False,Preserved model string (no collision after brand canonicalization)
+model,S-Class,S-Class,37,False,Preserved model string (no collision after brand canonicalization)
+model,S-Presso,S-Presso,13,False,Preserved model string (no collision after brand canonicalization)
+model,S90,S90,4,False,Preserved model string (no collision after brand canonicalization)
+model,Safari,Safari,100,False,Preserved model string (no collision after brand canonicalization)
+model,Santro,Santro,139,False,Preserved model string (no collision after brand canonicalization)
+model,Scorpio,Scorpio,273,False,Preserved model string (no collision after brand canonicalization)
+model,Seltos,Seltos,28,False,Preserved model string (no collision after brand canonicalization)
+model,Superb,Superb,93,False,Preserved model string (no collision after brand canonicalization)
+model,Swift,Swift,781,False,Preserved model string (no collision after brand canonicalization)
+model,Swift Dzire,Swift Dzire,890,False,Preserved model string (no collision after brand canonicalization)
+model,Thar,Thar,62,False,Preserved model string (no collision after brand canonicalization)
+model,Tiago,Tiago,145,False,Preserved model string (no collision after brand canonicalization)
+model,Tigor,Tigor,37,False,Preserved model string (no collision after brand canonicalization)
+model,Triber,Triber,12,False,Preserved model string (no collision after brand canonicalization)
+model,Tucson,Tucson,10,False,Preserved model string (no collision after brand canonicalization)
+model,Vento,Vento,247,False,Preserved model string (no collision after brand canonicalization)
+model,Venue,Venue,58,False,Preserved model string (no collision after brand canonicalization)
+model,Verna,Verna,492,False,Preserved model string (no collision after brand canonicalization)
+model,Vitara,Vitara,295,False,Preserved model string (no collision after brand canonicalization)
+model,WR-V,WR-V,101,False,Preserved model string (no collision after brand canonicalization)
+model,Wagon R,Wagon R,717,False,Preserved model string (no collision after brand canonicalization)
+model,Wrangler,Wrangler,2,False,Preserved model string (no collision after brand canonicalization)
+model,X-Trail,X-Trail,3,False,Preserved model string (no collision after brand canonicalization)
+model,X1,X1,54,False,Preserved model string (no collision after brand canonicalization)
+model,X3,X3,23,False,Preserved model string (no collision after brand canonicalization)
+model,X4,X4,6,False,Preserved model string (no collision after brand canonicalization)
+model,X5,X5,25,False,Preserved model string (no collision after brand canonicalization)
+model,XC,XC,7,False,Preserved model string (no collision after brand canonicalization)
+model,XC60,XC60,5,False,Preserved model string (no collision after brand canonicalization)
+model,XC90,XC90,4,False,Preserved model string (no collision after brand canonicalization)
+model,XE,XE,4,False,Preserved model string (no collision after brand canonicalization)
+model,XF,XF,52,False,Preserved model string (no collision after brand canonicalization)
+model,XL6,XL6,7,False,Preserved model string (no collision after brand canonicalization)
+model,XUV300,XUV300,15,False,Preserved model string (no collision after brand canonicalization)
+model,XUV500,XUV500,330,False,Preserved model string (no collision after brand canonicalization)
+model,Yaris,Yaris,17,False,Preserved model string (no collision after brand canonicalization)
+model,Z4,Z4,6,False,Preserved model string (no collision after brand canonicalization)
+model,i10,i10,410,False,Preserved model string (no collision after brand canonicalization)
+model,i20,i20,906,False,Preserved model string (no collision after brand canonicalization)
+model,redi-GO,redi-GO,10,False,Preserved model string (no collision after brand canonicalization)

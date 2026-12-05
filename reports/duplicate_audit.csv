@@ -1,0 +1,330 @@
+duplicate_group_id,group_size,action,original_row_position,original_unnamed_0,brand,model,vehicle_age,km_driven,seller_type,fuel_type,transmission_type,mileage,engine,max_power,seats,selling_price
+1,2,retained_first,25,31,Maruti,Swift Dzire,6,90000,Individual,Diesel,Manual,26.59,1248,74.0,5,600000
+1,2,dropped_duplicate,5979,7642,Maruti,Swift Dzire,6,90000,Individual,Diesel,Manual,26.59,1248,74.0,5,600000
+2,2,retained_first,67,90,Honda,City,8,70000,Individual,Petrol,Manual,16.8,1497,116.3,5,545000
+2,2,dropped_duplicate,197,261,Honda,City,8,70000,Individual,Petrol,Manual,16.8,1497,116.3,5,545000
+3,2,retained_first,159,210,Maruti,Alto,2,25000,Individual,Petrol,Manual,24.7,796,47.3,5,310000
+3,2,dropped_duplicate,6024,7700,Maruti,Alto,2,25000,Individual,Petrol,Manual,24.7,796,47.3,5,310000
+4,2,retained_first,214,281,Renault,KWID,4,35000,Individual,Petrol,Automatic,24.04,999,67.0,5,350000
+4,2,dropped_duplicate,13285,16856,Renault,KWID,4,35000,Individual,Petrol,Automatic,24.04,999,67.0,5,350000
+5,2,retained_first,258,335,Maruti,Swift Dzire,4,50000,Individual,Diesel,Manual,28.4,1248,74.02,5,680000
+5,2,dropped_duplicate,1353,1739,Maruti,Swift Dzire,4,50000,Individual,Diesel,Manual,28.4,1248,74.02,5,680000
+6,2,retained_first,262,339,Maruti,Baleno,2,5000,Individual,Petrol,Automatic,21.4,1197,83.1,5,686000
+6,2,dropped_duplicate,360,462,Maruti,Baleno,2,5000,Individual,Petrol,Automatic,21.4,1197,83.1,5,686000
+7,2,retained_first,280,359,Mahindra,KUV,5,70000,Individual,Diesel,Manual,25.32,1198,77.0,6,350000
+7,2,dropped_duplicate,4546,5773,Mahindra,KUV,5,70000,Individual,Diesel,Manual,25.32,1198,77.0,6,350000
+8,2,retained_first,330,424,Hyundai,i20,4,35000,Individual,Petrol,Manual,18.6,1197,81.83,5,550000
+8,2,dropped_duplicate,14243,18060,Hyundai,i20,4,35000,Individual,Petrol,Manual,18.6,1197,81.83,5,550000
+9,2,retained_first,405,525,Hyundai,i10,9,64000,Individual,Petrol,Manual,20.36,1197,78.9,5,250000
+9,2,dropped_duplicate,8004,10263,Hyundai,i10,9,64000,Individual,Petrol,Manual,20.36,1197,78.9,5,250000
+10,2,retained_first,441,567,Maruti,Swift,9,60000,Individual,Diesel,Manual,22.9,1248,74.0,5,400000
+10,2,dropped_duplicate,9043,11636,Maruti,Swift,9,60000,Individual,Diesel,Manual,22.9,1248,74.0,5,400000
+11,2,retained_first,453,583,Hyundai,Verna,2,15000,Individual,Petrol,Manual,17.0,1591,121.3,5,1030000
+11,2,dropped_duplicate,5700,7262,Hyundai,Verna,2,15000,Individual,Petrol,Manual,17.0,1591,121.3,5,1030000
+12,2,retained_first,498,645,Maruti,Wagon R,13,100000,Individual,Petrol,Manual,18.9,1061,67.0,5,150000
+12,2,dropped_duplicate,1429,1838,Maruti,Wagon R,13,100000,Individual,Petrol,Manual,18.9,1061,67.0,5,150000
+13,2,retained_first,524,673,Renault,KWID,3,10000,Individual,Petrol,Manual,23.01,999,67.0,5,350000
+13,2,dropped_duplicate,2597,3308,Renault,KWID,3,10000,Individual,Petrol,Manual,23.01,999,67.0,5,350000
+14,2,retained_first,651,826,Maruti,Baleno,3,10000,Individual,Petrol,Automatic,21.4,1197,83.1,5,800000
+14,2,dropped_duplicate,6819,8699,Maruti,Baleno,3,10000,Individual,Petrol,Automatic,21.4,1197,83.1,5,800000
+15,2,retained_first,767,982,Mercedes-Benz,E-Class,4,48000,Dealer,Diesel,Automatic,16.1,1950,191.7,5,3750000
+15,2,dropped_duplicate,11295,14342,Mercedes-Benz,E-Class,4,48000,Dealer,Diesel,Automatic,16.1,1950,191.7,5,3750000
+16,2,retained_first,944,1216,Maruti,Vitara,4,40000,Individual,Diesel,Manual,24.3,1248,88.5,5,720000
+16,2,dropped_duplicate,13404,17013,Maruti,Vitara,4,40000,Individual,Diesel,Manual,24.3,1248,88.5,5,720000
+17,2,retained_first,973,1251,BMW,7,13,70000,Dealer,Petrol,Automatic,8.45,2979,321.0,5,750000
+17,2,dropped_duplicate,10750,13682,BMW,7,13,70000,Dealer,Petrol,Automatic,8.45,2979,321.0,5,750000
+18,2,retained_first,1069,1379,Honda,City,3,41000,Dealer,Petrol,Manual,17.4,1497,117.3,5,800000
+18,2,dropped_duplicate,14276,18103,Honda,City,3,41000,Dealer,Petrol,Manual,17.4,1497,117.3,5,800000
+19,2,retained_first,1078,1389,Renault,KWID,4,30000,Individual,Petrol,Manual,25.17,799,53.3,5,300000
+19,2,dropped_duplicate,8115,10414,Renault,KWID,4,30000,Individual,Petrol,Manual,25.17,799,53.3,5,300000
+20,2,retained_first,1107,1426,Tata,Safari,6,50000,Individual,Diesel,Manual,14.0,2179,138.1,7,625000
+20,2,dropped_duplicate,13016,16523,Tata,Safari,6,50000,Individual,Diesel,Manual,14.0,2179,138.1,7,625000
+21,2,retained_first,1140,1470,Toyota,Camry,5,80000,Dealer,Petrol,Automatic,19.16,2494,157.7,5,1995000
+21,2,dropped_duplicate,11521,14620,Toyota,Camry,5,80000,Dealer,Petrol,Automatic,19.16,2494,157.7,5,1995000
+22,2,retained_first,1141,1471,Tata,Safari,8,120000,Individual,Diesel,Manual,14.0,2179,138.1,7,600000
+22,2,dropped_duplicate,1808,2318,Tata,Safari,8,120000,Individual,Diesel,Manual,14.0,2179,138.1,7,600000
+23,2,retained_first,1147,1477,Maruti,Wagon R,3,25000,Individual,Petrol,Manual,20.51,998,67.04,5,400000
+23,2,dropped_duplicate,8218,10548,Maruti,Wagon R,3,25000,Individual,Petrol,Manual,20.51,998,67.04,5,400000
+24,2,retained_first,1162,1498,Maruti,Alto,7,35000,Individual,Petrol,Manual,22.74,796,47.3,5,250000
+24,2,dropped_duplicate,6000,7668,Maruti,Alto,7,35000,Individual,Petrol,Manual,22.74,796,47.3,5,250000
+25,2,retained_first,1228,1580,Mahindra,XUV500,4,65000,Dealer,Diesel,Automatic,16.0,1997,140.0,7,1175000
+25,2,dropped_duplicate,9629,12345,Mahindra,XUV500,4,65000,Dealer,Diesel,Automatic,16.0,1997,140.0,7,1175000
+26,3,retained_first,1317,1691,Maruti,Swift,8,80000,Individual,Diesel,Manual,22.9,1248,74.0,5,350000
+26,3,dropped_duplicate,14617,18529,Maruti,Swift,8,80000,Individual,Diesel,Manual,22.9,1248,74.0,5,350000
+26,3,dropped_duplicate,15229,19311,Maruti,Swift,8,80000,Individual,Diesel,Manual,22.9,1248,74.0,5,350000
+27,2,retained_first,1349,1734,Maruti,Ignis,3,30000,Dealer,Petrol,Manual,20.89,1197,81.8,5,570000
+27,2,dropped_duplicate,9443,12120,Maruti,Ignis,3,30000,Dealer,Petrol,Manual,20.89,1197,81.8,5,570000
+28,3,retained_first,1384,1778,Maruti,Alto,3,20000,Individual,Petrol,Manual,24.7,796,47.3,5,310000
+28,3,dropped_duplicate,4448,5635,Maruti,Alto,3,20000,Individual,Petrol,Manual,24.7,796,47.3,5,310000
+28,3,dropped_duplicate,8482,10908,Maruti,Alto,3,20000,Individual,Petrol,Manual,24.7,796,47.3,5,310000
+29,2,retained_first,1386,1782,Ford,Ecosport,6,110000,Individual,Diesel,Manual,22.77,1498,98.59,5,600000
+29,2,dropped_duplicate,5316,6745,Ford,Ecosport,6,110000,Individual,Diesel,Manual,22.77,1498,98.59,5,600000
+30,2,retained_first,1421,1826,Hyundai,i20,3,50000,Individual,Petrol,Manual,18.6,1197,81.83,5,625000
+30,2,dropped_duplicate,1485,1907,Hyundai,i20,3,50000,Individual,Petrol,Manual,18.6,1197,81.83,5,625000
+31,2,retained_first,1483,1904,Mahindra,Scorpio,6,120000,Individual,Diesel,Manual,15.4,1997,120.0,7,900000
+31,2,dropped_duplicate,14292,18124,Mahindra,Scorpio,6,120000,Individual,Diesel,Manual,15.4,1997,120.0,7,900000
+32,2,retained_first,1562,2009,Maruti,Swift,8,27000,Individual,Diesel,Manual,22.9,1248,74.0,5,450000
+32,2,dropped_duplicate,3486,4455,Maruti,Swift,8,27000,Individual,Diesel,Manual,22.9,1248,74.0,5,450000
+33,2,retained_first,1587,2039,Honda,City,3,21000,Dealer,Petrol,Automatic,17.4,1497,117.6,5,1185000
+33,2,dropped_duplicate,11676,14825,Honda,City,3,21000,Dealer,Petrol,Automatic,17.4,1497,117.6,5,1185000
+34,2,retained_first,1592,2045,Maruti,Wagon R,5,29000,Dealer,Petrol,Automatic,20.51,998,67.0,5,450000
+34,2,dropped_duplicate,5406,6857,Maruti,Wagon R,5,29000,Dealer,Petrol,Automatic,20.51,998,67.0,5,450000
+35,2,retained_first,1625,2083,Hyundai,Grand,7,89000,Dealer,Diesel,Manual,24.0,1120,70.0,5,425000
+35,2,dropped_duplicate,13140,16677,Hyundai,Grand,7,89000,Dealer,Diesel,Manual,24.0,1120,70.0,5,425000
+36,2,retained_first,1674,2144,Isuzu,D-Max,3,120000,Individual,Diesel,Manual,12.4,2499,134.0,5,1200000
+36,2,dropped_duplicate,5056,6421,Isuzu,D-Max,3,120000,Individual,Diesel,Manual,12.4,2499,134.0,5,1200000
+37,2,retained_first,1715,2201,Mahindra,Thar,3,40000,Individual,Diesel,Manual,16.55,2498,105.0,6,850000
+37,2,dropped_duplicate,14181,17982,Mahindra,Thar,3,40000,Individual,Diesel,Manual,16.55,2498,105.0,6,850000
+38,2,retained_first,1718,2206,Toyota,Innova,6,124000,Dealer,Diesel,Manual,12.99,2494,100.0,8,1150000
+38,2,dropped_duplicate,11806,14988,Toyota,Innova,6,124000,Dealer,Diesel,Manual,12.99,2494,100.0,8,1150000
+39,2,retained_first,1748,2243,Maruti,Wagon R,6,50000,Individual,CNG,Manual,26.6,998,58.16,5,450000
+39,2,dropped_duplicate,15324,19434,Maruti,Wagon R,6,50000,Individual,CNG,Manual,26.6,998,58.16,5,450000
+40,2,retained_first,1758,2259,Mercedes-Benz,E-Class,4,26000,Dealer,Petrol,Automatic,12.0,1991,184.0,5,4150000
+40,2,dropped_duplicate,1957,2512,Mercedes-Benz,E-Class,4,26000,Dealer,Petrol,Automatic,12.0,1991,184.0,5,4150000
+41,2,retained_first,1798,2307,Jaguar,XF,6,28000,Dealer,Diesel,Automatic,16.36,2179,187.7,5,2400000
+41,2,dropped_duplicate,1953,2507,Jaguar,XF,6,28000,Dealer,Diesel,Automatic,16.36,2179,187.7,5,2400000
+42,2,retained_first,1827,2341,Renault,KWID,4,15000,Individual,Petrol,Manual,25.17,799,53.3,5,350000
+42,2,dropped_duplicate,3211,4090,Renault,KWID,4,15000,Individual,Petrol,Manual,25.17,799,53.3,5,350000
+43,2,retained_first,1886,2426,Maruti,Ciaz,4,27400,Dealer,Petrol,Manual,20.73,1373,91.1,5,655000
+43,2,dropped_duplicate,13445,17063,Maruti,Ciaz,4,27400,Dealer,Petrol,Manual,20.73,1373,91.1,5,655000
+44,2,retained_first,1898,2439,Ford,Endeavour,4,40000,Dealer,Diesel,Automatic,10.91,3198,197.0,7,2850000
+44,2,dropped_duplicate,13095,16619,Ford,Endeavour,4,40000,Dealer,Diesel,Automatic,10.91,3198,197.0,7,2850000
+45,2,retained_first,1982,2547,Maruti,Eeco,6,60200,Dealer,CNG,Manual,21.94,1196,61.7,5,385000
+45,2,dropped_duplicate,11599,14723,Maruti,Eeco,6,60200,Dealer,CNG,Manual,21.94,1196,61.7,5,385000
+46,2,retained_first,2113,2711,Mahindra,XUV500,6,140000,Dealer,Diesel,Manual,16.0,2179,140.0,7,1050000
+46,2,dropped_duplicate,14649,18570,Mahindra,XUV500,6,140000,Dealer,Diesel,Manual,16.0,2179,140.0,7,1050000
+47,2,retained_first,2162,2772,Ford,Endeavour,4,43000,Dealer,Diesel,Automatic,10.91,3198,197.0,7,2875000
+47,2,dropped_duplicate,14415,18273,Ford,Endeavour,4,43000,Dealer,Diesel,Automatic,10.91,3198,197.0,7,2875000
+48,2,retained_first,2253,2880,Ford,Aspire,3,5000,Individual,Petrol,Manual,18.16,1196,86.8,5,680000
+48,2,dropped_duplicate,5246,6646,Ford,Aspire,3,5000,Individual,Petrol,Manual,18.16,1196,86.8,5,680000
+49,2,retained_first,2331,2981,Hyundai,Grand,6,25000,Dealer,Petrol,Manual,18.9,1197,82.0,5,475000
+49,2,dropped_duplicate,13571,17222,Hyundai,Grand,6,25000,Dealer,Petrol,Manual,18.9,1197,82.0,5,475000
+50,2,retained_first,2436,3107,Maruti,Swift Dzire,3,22000,Dealer,Petrol,Automatic,21.21,1197,81.8,5,795000
+50,2,dropped_duplicate,3368,4304,Maruti,Swift Dzire,3,22000,Dealer,Petrol,Automatic,21.21,1197,81.8,5,795000
+51,2,retained_first,2462,3141,Maruti,Swift Dzire,10,64000,Dealer,Diesel,Manual,19.3,1248,73.9,5,395000
+51,2,dropped_duplicate,3546,4523,Maruti,Swift Dzire,10,64000,Dealer,Diesel,Manual,19.3,1248,73.9,5,395000
+52,2,retained_first,2591,3302,Maruti,Swift Dzire,10,88000,Dealer,Diesel,Manual,19.3,1248,73.9,5,365000
+52,2,dropped_duplicate,3302,4214,Maruti,Swift Dzire,10,88000,Dealer,Diesel,Manual,19.3,1248,73.9,5,365000
+53,2,retained_first,2621,3342,Hyundai,i20,3,20000,Dealer,Petrol,Automatic,17.4,1197,81.86,5,795000
+53,2,dropped_duplicate,12797,16222,Hyundai,i20,3,20000,Dealer,Petrol,Automatic,17.4,1197,81.86,5,795000
+54,2,retained_first,2710,3453,Maruti,Ciaz,6,48000,Dealer,Diesel,Manual,26.21,1248,88.5,5,685000
+54,2,dropped_duplicate,13515,17151,Maruti,Ciaz,6,48000,Dealer,Diesel,Manual,26.21,1248,88.5,5,685000
+55,2,retained_first,2910,3697,Renault,KWID,5,35000,Individual,Petrol,Manual,25.17,799,53.3,5,250000
+55,2,dropped_duplicate,6873,8767,Renault,KWID,5,35000,Individual,Petrol,Manual,25.17,799,53.3,5,250000
+56,2,retained_first,3128,3985,Renault,KWID,3,25000,Individual,Petrol,Manual,25.17,799,53.3,5,330000
+56,2,dropped_duplicate,14741,18687,Renault,KWID,3,25000,Individual,Petrol,Manual,25.17,799,53.3,5,330000
+57,2,retained_first,3255,4153,Honda,City,5,50000,Individual,Diesel,Manual,26.0,1498,98.6,5,850000
+57,2,dropped_duplicate,4637,5886,Honda,City,5,50000,Individual,Diesel,Manual,26.0,1498,98.6,5,850000
+58,2,retained_first,3385,4325,Mahindra,Bolero,9,100000,Individual,Diesel,Manual,15.96,2523,62.1,7,400000
+58,2,dropped_duplicate,12729,16139,Mahindra,Bolero,9,100000,Individual,Diesel,Manual,15.96,2523,62.1,7,400000
+59,2,retained_first,3387,4328,Maruti,Vitara,4,70000,Individual,Diesel,Manual,24.3,1248,88.5,5,750000
+59,2,dropped_duplicate,7550,9657,Maruti,Vitara,4,70000,Individual,Diesel,Manual,24.3,1248,88.5,5,750000
+60,2,retained_first,3585,4571,Audi,A4,9,68370,Dealer,Diesel,Automatic,17.11,1968,174.33,5,1345000
+60,2,dropped_duplicate,13469,17090,Audi,A4,9,68370,Dealer,Diesel,Automatic,17.11,1968,174.33,5,1345000
+61,2,retained_first,3623,4619,Hyundai,Grand,4,15000,Dealer,Petrol,Automatic,18.9,1197,82.0,5,550000
+61,2,dropped_duplicate,7188,9193,Hyundai,Grand,4,15000,Dealer,Petrol,Automatic,18.9,1197,82.0,5,550000
+62,2,retained_first,3707,4733,Maruti,Swift Dzire,11,50000,Individual,Diesel,Manual,19.3,1248,73.9,5,300000
+62,2,dropped_duplicate,5059,6426,Maruti,Swift Dzire,11,50000,Individual,Diesel,Manual,19.3,1248,73.9,5,300000
+63,2,retained_first,3786,4830,Hyundai,Verna,2,8000,Dealer,Petrol,Automatic,17.0,1591,121.3,5,1250000
+63,2,dropped_duplicate,11858,15050,Hyundai,Verna,2,8000,Dealer,Petrol,Automatic,17.0,1591,121.3,5,1250000
+64,2,retained_first,3840,4893,Tata,Harrier,2,20000,Individual,Diesel,Manual,17.0,1956,138.1,5,1750000
+64,2,dropped_duplicate,9114,11722,Tata,Harrier,2,20000,Individual,Diesel,Manual,17.0,1956,138.1,5,1750000
+65,2,retained_first,3873,4935,Maruti,Alto,9,70000,Individual,Petrol,Manual,19.7,796,46.3,5,200000
+65,2,dropped_duplicate,7937,10177,Maruti,Alto,9,70000,Individual,Petrol,Manual,19.7,796,46.3,5,200000
+66,2,retained_first,3893,4962,Mahindra,Bolero,9,75000,Dealer,Diesel,Manual,15.96,2523,62.1,7,435000
+66,2,dropped_duplicate,4040,5142,Mahindra,Bolero,9,75000,Dealer,Diesel,Manual,15.96,2523,62.1,7,435000
+67,2,retained_first,3910,4981,Ford,Aspire,4,24000,Dealer,Diesel,Manual,25.83,1498,99.0,5,690000
+67,2,dropped_duplicate,4783,6067,Ford,Aspire,4,24000,Dealer,Diesel,Manual,25.83,1498,99.0,5,690000
+68,2,retained_first,4024,5122,Hyundai,Grand,2,25000,Individual,Petrol,Manual,18.9,1197,81.86,5,550000
+68,2,dropped_duplicate,8474,10897,Hyundai,Grand,2,25000,Individual,Petrol,Manual,18.9,1197,81.86,5,550000
+69,2,retained_first,4036,5137,Hyundai,i10,11,90000,Dealer,Petrol,Manual,20.36,1197,78.9,5,275000
+69,2,dropped_duplicate,5392,6842,Hyundai,i10,11,90000,Dealer,Petrol,Manual,20.36,1197,78.9,5,275000
+70,2,retained_first,4195,5332,Maruti,Wagon R,5,40000,Individual,Petrol,Manual,20.51,998,67.04,5,325000
+70,2,dropped_duplicate,8045,10314,Maruti,Wagon R,5,40000,Individual,Petrol,Manual,20.51,998,67.04,5,325000
+71,2,retained_first,4246,5392,Renault,KWID,6,68000,Dealer,Petrol,Manual,25.17,799,53.3,5,325000
+71,2,dropped_duplicate,6300,8057,Renault,KWID,6,68000,Dealer,Petrol,Manual,25.17,799,53.3,5,325000
+72,2,retained_first,4345,5517,Maruti,Vitara,2,19000,Dealer,Diesel,Automatic,24.3,1248,88.5,5,1035000
+72,2,dropped_duplicate,5925,7565,Maruti,Vitara,2,19000,Dealer,Diesel,Automatic,24.3,1248,88.5,5,1035000
+73,2,retained_first,4460,5651,Mahindra,Bolero,10,120000,Individual,Diesel,Manual,13.6,2523,63.0,7,450000
+73,2,dropped_duplicate,8221,10554,Mahindra,Bolero,10,120000,Individual,Diesel,Manual,13.6,2523,63.0,7,450000
+74,2,retained_first,4489,5691,Maruti,Celerio,5,54000,Dealer,Petrol,Automatic,23.1,998,67.04,5,450000
+74,2,dropped_duplicate,6269,8021,Maruti,Celerio,5,54000,Dealer,Petrol,Automatic,23.1,998,67.04,5,450000
+75,2,retained_first,4555,5783,Hyundai,i20,8,47000,Dealer,Petrol,Manual,17.0,1197,80.0,5,475000
+75,2,dropped_duplicate,6411,8202,Hyundai,i20,8,47000,Dealer,Petrol,Manual,17.0,1197,80.0,5,475000
+76,2,retained_first,4563,5792,Maruti,Swift Dzire,3,18000,Dealer,Petrol,Manual,20.85,1197,83.14,5,650000
+76,2,dropped_duplicate,7306,9344,Maruti,Swift Dzire,3,18000,Dealer,Petrol,Manual,20.85,1197,83.14,5,650000
+77,2,retained_first,4846,6151,Maruti,Swift Dzire,5,50000,Individual,Diesel,Manual,26.59,1248,74.0,5,600000
+77,2,dropped_duplicate,5434,6891,Maruti,Swift Dzire,5,50000,Individual,Diesel,Manual,26.59,1248,74.0,5,600000
+78,2,retained_first,4948,6277,Maruti,Alto,11,70000,Individual,Petrol,Manual,19.7,796,46.3,5,135000
+78,2,dropped_duplicate,14170,17967,Maruti,Alto,11,70000,Individual,Petrol,Manual,19.7,796,46.3,5,135000
+79,2,retained_first,4991,6330,Maruti,Swift Dzire,4,32000,Dealer,Diesel,Automatic,28.4,1248,74.02,5,785000
+79,2,dropped_duplicate,5735,7311,Maruti,Swift Dzire,4,32000,Dealer,Diesel,Automatic,28.4,1248,74.02,5,785000
+80,2,retained_first,5048,6410,Hyundai,i20,7,60000,Individual,Diesel,Manual,22.54,1396,88.73,5,450000
+80,2,dropped_duplicate,10578,13480,Hyundai,i20,7,60000,Individual,Diesel,Manual,22.54,1396,88.73,5,450000
+81,2,retained_first,5102,6477,Maruti,Alto,3,30000,Individual,Petrol,Manual,23.95,998,67.05,5,350000
+81,2,dropped_duplicate,6441,8242,Maruti,Alto,3,30000,Individual,Petrol,Manual,23.95,998,67.05,5,350000
+82,2,retained_first,5144,6530,Hyundai,Verna,10,8000,Dealer,Petrol,Manual,17.01,1591,121.3,5,550000
+82,2,dropped_duplicate,7998,10257,Hyundai,Verna,10,8000,Dealer,Petrol,Manual,17.01,1591,121.3,5,550000
+83,2,retained_first,5201,6594,Honda,Amaze,3,25000,Individual,Petrol,Manual,17.8,1198,86.7,5,650000
+83,2,dropped_duplicate,12167,15431,Honda,Amaze,3,25000,Individual,Petrol,Manual,17.8,1198,86.7,5,650000
+84,2,retained_first,5320,6749,Maruti,Alto,4,60000,Individual,Petrol,Manual,24.7,796,47.3,5,250000
+84,2,dropped_duplicate,8480,10906,Maruti,Alto,4,60000,Individual,Petrol,Manual,24.7,796,47.3,5,250000
+85,2,retained_first,5408,6859,Tata,Tiago,4,30000,Individual,Petrol,Manual,23.84,1199,84.0,5,350000
+85,2,dropped_duplicate,15367,19489,Tata,Tiago,4,30000,Individual,Petrol,Manual,23.84,1199,84.0,5,350000
+86,2,retained_first,5493,6970,Maruti,Swift,3,30000,Individual,Petrol,Manual,22.0,1197,81.8,5,550000
+86,2,dropped_duplicate,7312,9351,Maruti,Swift,3,30000,Individual,Petrol,Manual,22.0,1197,81.8,5,550000
+87,2,retained_first,5672,7224,Maruti,Wagon R,9,60000,Individual,Petrol,Manual,18.9,998,67.1,5,300000
+87,2,dropped_duplicate,11890,15091,Maruti,Wagon R,9,60000,Individual,Petrol,Manual,18.9,998,67.1,5,300000
+88,2,retained_first,5682,7237,Ford,Freestyle,3,35000,Individual,Petrol,Manual,19.0,1194,94.68,5,650000
+88,2,dropped_duplicate,6661,8503,Ford,Freestyle,3,35000,Individual,Petrol,Manual,19.0,1194,94.68,5,650000
+89,2,retained_first,5711,7280,Maruti,Alto,4,50000,Individual,Petrol,Manual,24.7,796,47.3,5,280000
+89,2,dropped_duplicate,7855,10070,Maruti,Alto,4,50000,Individual,Petrol,Manual,24.7,796,47.3,5,280000
+90,2,retained_first,5785,7377,Maruti,Wagon R,6,90000,Individual,Petrol,Manual,20.51,998,67.04,5,300000
+90,2,dropped_duplicate,7268,9293,Maruti,Wagon R,6,90000,Individual,Petrol,Manual,20.51,998,67.04,5,300000
+91,2,retained_first,5913,7551,Ford,Figo,5,40000,Individual,Petrol,Manual,18.16,1196,86.8,5,400000
+91,2,dropped_duplicate,6771,8638,Ford,Figo,5,40000,Individual,Petrol,Manual,18.16,1196,86.8,5,400000
+92,2,retained_first,5930,7572,Volkswagen,Vento,2,10000,Dealer,Petrol,Automatic,18.19,1197,103.2,5,1150000
+92,2,dropped_duplicate,8948,11513,Volkswagen,Vento,2,10000,Dealer,Petrol,Automatic,18.19,1197,103.2,5,1150000
+93,2,retained_first,5953,7605,Renault,Duster,8,70000,Individual,Diesel,Manual,19.01,1461,108.45,5,400000
+93,2,dropped_duplicate,8762,11278,Renault,Duster,8,70000,Individual,Diesel,Manual,19.01,1461,108.45,5,400000
+94,2,retained_first,6107,7801,Skoda,Octavia,11,300000,Individual,Diesel,Manual,18.7,1896,66.0,5,400000
+94,2,dropped_duplicate,6321,8081,Skoda,Octavia,11,300000,Individual,Diesel,Manual,18.7,1896,66.0,5,400000
+95,2,retained_first,6133,7839,Tata,Tiago,3,30000,Individual,Petrol,Manual,23.84,1199,84.0,5,400000
+95,2,dropped_duplicate,8728,11232,Tata,Tiago,3,30000,Individual,Petrol,Manual,23.84,1199,84.0,5,400000
+96,2,retained_first,6175,7895,Tata,Tiago,5,60000,Individual,Diesel,Manual,27.28,1047,69.0,5,400000
+96,2,dropped_duplicate,7453,9534,Tata,Tiago,5,60000,Individual,Diesel,Manual,27.28,1047,69.0,5,400000
+97,2,retained_first,6177,7898,Tata,Safari,8,110000,Individual,Diesel,Manual,14.0,2179,138.1,7,500000
+97,2,dropped_duplicate,14142,17934,Tata,Safari,8,110000,Individual,Diesel,Manual,14.0,2179,138.1,7,500000
+98,2,retained_first,6305,8062,Hyundai,i10,11,75000,Dealer,Petrol,Manual,19.81,1086,68.05,5,270000
+98,2,dropped_duplicate,6311,8070,Hyundai,i10,11,75000,Dealer,Petrol,Manual,19.81,1086,68.05,5,270000
+99,2,retained_first,6515,8327,Maruti,Swift,9,120000,Individual,Diesel,Manual,22.9,1248,74.0,5,360000
+99,2,dropped_duplicate,14124,17910,Maruti,Swift,9,120000,Individual,Diesel,Manual,22.9,1248,74.0,5,360000
+100,2,retained_first,6571,8388,Ford,Ecosport,5,78000,Dealer,Diesel,Manual,22.77,1498,98.59,5,715000
+100,2,dropped_duplicate,8651,11121,Ford,Ecosport,5,78000,Dealer,Diesel,Manual,22.77,1498,98.59,5,715000
+101,2,retained_first,6832,8715,Mahindra,Bolero,4,80000,Individual,Diesel,Manual,16.5,1493,70.0,7,750000
+101,2,dropped_duplicate,12738,16152,Mahindra,Bolero,4,80000,Individual,Diesel,Manual,16.5,1493,70.0,7,750000
+102,2,retained_first,6902,8809,Maruti,Ertiga,4,60000,Individual,Diesel,Manual,24.52,1248,88.5,7,800000
+102,2,dropped_duplicate,8967,11535,Maruti,Ertiga,4,60000,Individual,Diesel,Manual,24.52,1248,88.5,7,800000
+103,2,retained_first,6994,8930,Ford,Freestyle,3,30000,Individual,Petrol,Manual,19.0,1194,94.68,5,630000
+103,2,dropped_duplicate,7143,9133,Ford,Freestyle,3,30000,Individual,Petrol,Manual,19.0,1194,94.68,5,630000
+104,2,retained_first,7006,8948,Honda,City,9,55000,Dealer,Petrol,Manual,16.8,1497,116.3,5,379000
+104,2,dropped_duplicate,8215,10544,Honda,City,9,55000,Dealer,Petrol,Manual,16.8,1497,116.3,5,379000
+105,2,retained_first,7019,8965,Maruti,Swift Dzire,6,25000,Individual,Petrol,Manual,20.85,1197,83.14,5,460000
+105,2,dropped_duplicate,7849,10061,Maruti,Swift Dzire,6,25000,Individual,Petrol,Manual,20.85,1197,83.14,5,460000
+106,2,retained_first,7046,9002,Volkswagen,Polo,8,58000,Dealer,Diesel,Manual,22.07,1199,73.9,5,460000
+106,2,dropped_duplicate,8984,11556,Volkswagen,Polo,8,58000,Dealer,Diesel,Manual,22.07,1199,73.9,5,460000
+107,2,retained_first,7060,9020,Maruti,Swift Dzire,5,40000,Individual,Petrol,Manual,20.85,1197,83.14,5,500000
+107,2,dropped_duplicate,8951,11516,Maruti,Swift Dzire,5,40000,Individual,Petrol,Manual,20.85,1197,83.14,5,500000
+108,2,retained_first,7106,9079,Maruti,Swift Dzire,6,120000,Individual,Diesel,Manual,26.59,1248,74.0,5,450000
+108,2,dropped_duplicate,8086,10372,Maruti,Swift Dzire,6,120000,Individual,Diesel,Manual,26.59,1248,74.0,5,450000
+109,2,retained_first,7136,9123,Ford,Ecosport,3,36000,Dealer,Diesel,Manual,23.0,1498,98.96,5,825000
+109,2,dropped_duplicate,8214,10543,Ford,Ecosport,3,36000,Dealer,Diesel,Manual,23.0,1498,98.96,5,825000
+110,2,retained_first,7384,9443,Ford,Figo,5,35000,Dealer,Petrol,Manual,18.16,1196,86.8,5,500000
+110,2,dropped_duplicate,8841,11378,Ford,Figo,5,35000,Dealer,Petrol,Manual,18.16,1196,86.8,5,500000
+111,2,retained_first,7387,9448,Maruti,Swift Dzire,5,120000,Individual,Diesel,Manual,26.59,1248,74.0,5,500000
+111,2,dropped_duplicate,7814,10016,Maruti,Swift Dzire,5,120000,Individual,Diesel,Manual,26.59,1248,74.0,5,500000
+112,2,retained_first,7408,9477,Hyundai,Grand,5,35000,Individual,Petrol,Manual,18.9,1197,82.0,5,420000
+112,2,dropped_duplicate,12734,16145,Hyundai,Grand,5,35000,Individual,Petrol,Manual,18.9,1197,82.0,5,420000
+113,2,retained_first,7529,9628,Maruti,Swift Dzire,5,80000,Individual,Diesel,Manual,26.59,1248,74.0,5,550000
+113,2,dropped_duplicate,14943,18953,Maruti,Swift Dzire,5,80000,Individual,Diesel,Manual,26.59,1248,74.0,5,550000
+114,2,retained_first,7586,9704,Maruti,Celerio,4,20500,Individual,Petrol,Manual,23.1,998,67.04,5,350000
+114,2,dropped_duplicate,8635,11100,Maruti,Celerio,4,20500,Individual,Petrol,Manual,23.1,998,67.04,5,350000
+115,2,retained_first,7742,9925,Mahindra,XUV500,7,120000,Individual,Diesel,Manual,15.1,2179,140.0,7,600000
+115,2,dropped_duplicate,10746,13678,Mahindra,XUV500,7,120000,Individual,Diesel,Manual,15.1,2179,140.0,7,600000
+116,2,retained_first,7748,9933,Mahindra,Scorpio,2,20000,Individual,Diesel,Manual,15.4,2523,75.0,7,982000
+116,2,dropped_duplicate,7868,10087,Mahindra,Scorpio,2,20000,Individual,Diesel,Manual,15.4,2523,75.0,7,982000
+117,2,retained_first,7750,9936,Hyundai,i20,3,38000,Individual,Diesel,Manual,22.54,1396,88.73,5,750000
+117,2,dropped_duplicate,9047,11642,Hyundai,i20,3,38000,Individual,Diesel,Manual,22.54,1396,88.73,5,750000
+118,2,retained_first,7786,9981,Maruti,Wagon R,5,40000,Individual,Petrol,Manual,20.51,998,67.04,5,300000
+118,2,dropped_duplicate,8652,11124,Maruti,Wagon R,5,40000,Individual,Petrol,Manual,20.51,998,67.04,5,300000
+119,2,retained_first,8126,10428,Hyundai,Grand,5,65000,Dealer,Petrol,Manual,18.9,1197,82.0,5,475000
+119,2,dropped_duplicate,11281,14328,Hyundai,Grand,5,65000,Dealer,Petrol,Manual,18.9,1197,82.0,5,475000
+120,2,retained_first,8178,10500,Tata,Safari,11,120000,Individual,Diesel,Manual,11.57,2179,138.1,7,200000
+120,2,dropped_duplicate,8896,11447,Tata,Safari,11,120000,Individual,Diesel,Manual,11.57,2179,138.1,7,200000
+121,2,retained_first,8250,10599,Maruti,Vitara,4,100000,Individual,Diesel,Manual,24.3,1248,88.5,5,760000
+121,2,dropped_duplicate,8900,11452,Maruti,Vitara,4,100000,Individual,Diesel,Manual,24.3,1248,88.5,5,760000
+122,2,retained_first,8271,10627,Renault,Duster,7,90000,Individual,Diesel,Manual,20.45,1461,83.8,5,500000
+122,2,dropped_duplicate,10110,12922,Renault,Duster,7,90000,Individual,Diesel,Manual,20.45,1461,83.8,5,500000
+123,2,retained_first,8768,11286,Maruti,Alto,5,30000,Individual,Petrol,Manual,23.95,998,67.05,5,300000
+123,2,dropped_duplicate,13971,17721,Maruti,Alto,5,30000,Individual,Petrol,Manual,23.95,998,67.05,5,300000
+124,2,retained_first,8923,11484,Maruti,Swift Dzire,3,50000,Individual,Diesel,Manual,28.4,1248,74.02,5,600000
+124,2,dropped_duplicate,15099,19150,Maruti,Swift Dzire,3,50000,Individual,Diesel,Manual,28.4,1248,74.02,5,600000
+125,2,retained_first,9187,11813,Hyundai,Grand,7,56000,Dealer,Diesel,Manual,24.0,1120,70.0,5,325000
+125,2,dropped_duplicate,9564,12268,Hyundai,Grand,7,56000,Dealer,Diesel,Manual,24.0,1120,70.0,5,325000
+126,2,retained_first,9319,11966,Lexus,ES,4,33000,Dealer,Petrol,Automatic,22.37,2487,214.56,5,4100000
+126,2,dropped_duplicate,10490,13371,Lexus,ES,4,33000,Dealer,Petrol,Automatic,22.37,2487,214.56,5,4100000
+127,2,retained_first,9451,12133,Hyundai,Verna,9,30917,Dealer,Diesel,Manual,22.32,1582,126.3,5,465000
+127,2,dropped_duplicate,9700,12429,Hyundai,Verna,9,30917,Dealer,Diesel,Manual,22.32,1582,126.3,5,465000
+128,3,retained_first,9471,12158,Ford,Endeavour,3,48000,Dealer,Diesel,Automatic,10.91,3198,197.0,7,2899000
+128,3,dropped_duplicate,10774,13712,Ford,Endeavour,3,48000,Dealer,Diesel,Automatic,10.91,3198,197.0,7,2899000
+128,3,dropped_duplicate,10995,13975,Ford,Endeavour,3,48000,Dealer,Diesel,Automatic,10.91,3198,197.0,7,2899000
+129,3,retained_first,9486,12174,Toyota,Camry,7,53000,Dealer,Petrol,Automatic,12.98,2494,178.3,5,1099000
+129,3,dropped_duplicate,10542,13440,Toyota,Camry,7,53000,Dealer,Petrol,Automatic,12.98,2494,178.3,5,1099000
+129,3,dropped_duplicate,10931,13899,Toyota,Camry,7,53000,Dealer,Petrol,Automatic,12.98,2494,178.3,5,1099000
+130,2,retained_first,9517,12210,Mercedes-Benz,C-Class,9,63000,Dealer,Petrol,Automatic,11.74,1796,186.0,5,1275000
+130,2,dropped_duplicate,11753,14920,Mercedes-Benz,C-Class,9,63000,Dealer,Petrol,Automatic,11.74,1796,186.0,5,1275000
+131,2,retained_first,9699,12428,Honda,City,6,63000,Dealer,Diesel,Manual,26.0,1498,98.6,5,575000
+131,2,dropped_duplicate,9846,12607,Honda,City,6,63000,Dealer,Diesel,Manual,26.0,1498,98.6,5,575000
+132,2,retained_first,9754,12498,Maruti,Ignis,4,29000,Dealer,Petrol,Manual,20.89,1197,81.8,5,520000
+132,2,dropped_duplicate,10592,13497,Maruti,Ignis,4,29000,Dealer,Petrol,Manual,20.89,1197,81.8,5,520000
+133,2,retained_first,9969,12755,Honda,City,6,75000,Individual,Diesel,Manual,26.0,1498,98.6,5,550000
+133,2,dropped_duplicate,12733,16144,Honda,City,6,75000,Individual,Diesel,Manual,26.0,1498,98.6,5,550000
+134,2,retained_first,10090,12899,Hyundai,Venue,2,27000,Dealer,Petrol,Manual,18.27,998,118.35,5,995000
+134,2,dropped_duplicate,10242,13074,Hyundai,Venue,2,27000,Dealer,Petrol,Manual,18.27,998,118.35,5,995000
+135,2,retained_first,10091,12900,Mercedes-Benz,S-Class,13,72000,Dealer,Petrol,Automatic,10.13,3498,364.9,5,999000
+135,2,dropped_duplicate,10852,13807,Mercedes-Benz,S-Class,13,72000,Dealer,Petrol,Automatic,10.13,3498,364.9,5,999000
+136,2,retained_first,10098,12907,Audi,A4,5,51000,Dealer,Diesel,Automatic,18.25,1968,187.74,5,1850000
+136,2,dropped_duplicate,10492,13374,Audi,A4,5,51000,Dealer,Diesel,Automatic,18.25,1968,187.74,5,1850000
+137,2,retained_first,10193,13014,Maruti,Vitara,4,45000,Dealer,Diesel,Manual,24.3,1248,88.5,5,750000
+137,2,dropped_duplicate,13037,16550,Maruti,Vitara,4,45000,Dealer,Diesel,Manual,24.3,1248,88.5,5,750000
+138,2,retained_first,10315,13164,BMW,5,0,2000,Dealer,Diesel,Automatic,22.48,1995,187.74,5,4850000
+138,2,dropped_duplicate,11486,14576,BMW,5,0,2000,Dealer,Diesel,Automatic,22.48,1995,187.74,5,4850000
+139,2,retained_first,10415,13279,Ford,Endeavour,9,58000,Dealer,Diesel,Automatic,11.4,2953,153.86,7,750000
+139,2,dropped_duplicate,11006,13990,Ford,Endeavour,9,58000,Dealer,Diesel,Automatic,11.4,2953,153.86,7,750000
+140,2,retained_first,10533,13426,Maruti,Swift,6,52000,Dealer,Diesel,Manual,25.2,1248,74.0,5,415000
+140,2,dropped_duplicate,10915,13880,Maruti,Swift,6,52000,Dealer,Diesel,Manual,25.2,1248,74.0,5,415000
+141,2,retained_first,10556,13456,Hyundai,Santro,11,50503,Dealer,Petrol,Manual,17.92,1086,62.1,5,190000
+141,2,dropped_duplicate,12662,16050,Hyundai,Santro,11,50503,Dealer,Petrol,Manual,17.92,1086,62.1,5,190000
+142,2,retained_first,10603,13511,Mercedes-Benz,C-Class,6,38000,Dealer,Diesel,Automatic,19.27,2143,170.0,5,2399000
+142,2,dropped_duplicate,14166,17963,Mercedes-Benz,C-Class,6,38000,Dealer,Diesel,Automatic,19.27,2143,170.0,5,2399000
+143,2,retained_first,10745,13677,Maruti,Celerio,3,47000,Dealer,Petrol,Automatic,21.63,998,67.05,5,525000
+143,2,dropped_duplicate,15076,19118,Maruti,Celerio,3,47000,Dealer,Petrol,Automatic,21.63,998,67.05,5,525000
+144,2,retained_first,11218,14249,Hyundai,Grand,8,70000,Dealer,Diesel,Manual,24.0,1120,70.0,5,290000
+144,2,dropped_duplicate,11884,15082,Hyundai,Grand,8,70000,Dealer,Diesel,Manual,24.0,1120,70.0,5,290000
+145,2,retained_first,11422,14493,Volkswagen,Vento,7,55000,Dealer,Diesel,Manual,22.27,1498,108.6,5,375000
+145,2,dropped_duplicate,11517,14616,Volkswagen,Vento,7,55000,Dealer,Diesel,Manual,22.27,1498,108.6,5,375000
+146,2,retained_first,11583,14701,Maruti,Ertiga,7,60000,Individual,Petrol,Manual,16.02,1373,93.7,7,650000
+146,2,dropped_duplicate,13817,17537,Maruti,Ertiga,7,60000,Individual,Petrol,Manual,16.02,1373,93.7,7,650000
+147,2,retained_first,11584,14702,Honda,Amaze,8,42000,Dealer,Diesel,Manual,25.8,1498,98.6,5,475000
+147,2,dropped_duplicate,14398,18255,Honda,Amaze,8,42000,Dealer,Diesel,Manual,25.8,1498,98.6,5,475000
+148,2,retained_first,11740,14902,Land Rover,Rover,5,128000,Dealer,Diesel,Automatic,12.63,2179,147.5,5,2675000
+148,2,dropped_duplicate,15392,19521,Land Rover,Rover,5,128000,Dealer,Diesel,Automatic,12.63,2179,147.5,5,2675000
+149,2,retained_first,11824,15011,Hyundai,Grand,5,19000,Dealer,Petrol,Manual,18.9,1197,82.0,5,535000
+149,2,dropped_duplicate,12279,15568,Hyundai,Grand,5,19000,Dealer,Petrol,Manual,18.9,1197,82.0,5,535000
+150,2,retained_first,11972,15187,Maruti,Vitara,4,45000,Dealer,Diesel,Manual,24.3,1248,88.5,5,945000
+150,2,dropped_duplicate,14844,18825,Maruti,Vitara,4,45000,Dealer,Diesel,Manual,24.3,1248,88.5,5,945000
+151,2,retained_first,12291,15582,Hyundai,i20,5,49000,Dealer,Petrol,Manual,18.6,1197,81.83,5,695000
+151,2,dropped_duplicate,13589,17243,Hyundai,i20,5,49000,Dealer,Petrol,Manual,18.6,1197,81.83,5,695000
+152,2,retained_first,12303,15599,Hyundai,Grand,6,30000,Individual,Petrol,Manual,18.9,1197,82.0,5,450000
+152,2,dropped_duplicate,15378,19505,Hyundai,Grand,6,30000,Individual,Petrol,Manual,18.9,1197,82.0,5,450000
+153,2,retained_first,12398,15717,Hyundai,Grand,7,40000,Dealer,Petrol,Manual,18.9,1197,82.0,5,495000
+153,2,dropped_duplicate,12860,16309,Hyundai,Grand,7,40000,Dealer,Petrol,Manual,18.9,1197,82.0,5,495000
+154,2,retained_first,12505,15852,Hyundai,i10,11,70000,Individual,Petrol,Manual,19.81,1086,68.05,5,170000
+154,2,dropped_duplicate,13242,16805,Hyundai,i10,11,70000,Individual,Petrol,Manual,19.81,1086,68.05,5,170000
+155,2,retained_first,12665,16053,BMW,6,3,11000,Dealer,Diesel,Automatic,17.09,2993,261.4,4,5600000
+155,2,dropped_duplicate,14683,18612,BMW,6,3,11000,Dealer,Diesel,Automatic,17.09,2993,261.4,4,5600000
+156,3,retained_first,12880,16336,Volkswagen,Polo,4,55000,Dealer,Petrol,Manual,16.2,1199,74.0,5,675000
+156,3,dropped_duplicate,13591,17245,Volkswagen,Polo,4,55000,Dealer,Petrol,Manual,16.2,1199,74.0,5,675000
+156,3,dropped_duplicate,14085,17865,Volkswagen,Polo,4,55000,Dealer,Petrol,Manual,16.2,1199,74.0,5,675000
+157,2,retained_first,12909,16372,Volkswagen,Polo,11,50000,Dealer,Petrol,Manual,16.47,1198,73.9,5,395000
+157,2,dropped_duplicate,13904,17643,Volkswagen,Polo,11,50000,Dealer,Petrol,Manual,16.47,1198,73.9,5,395000
+158,2,retained_first,13063,16581,Maruti,Ciaz,4,26000,Dealer,Petrol,Manual,20.73,1373,91.1,5,740000
+158,2,dropped_duplicate,13152,16690,Maruti,Ciaz,4,26000,Dealer,Petrol,Manual,20.73,1373,91.1,5,740000
+159,2,retained_first,13111,16638,Tata,Nexon,3,43000,Dealer,Diesel,Manual,21.5,1497,108.5,5,895000
+159,2,dropped_duplicate,15144,19206,Tata,Nexon,3,43000,Dealer,Diesel,Manual,21.5,1497,108.5,5,895000
+160,2,retained_first,13424,17036,Mahindra,KUV,4,35000,Individual,Petrol,Manual,18.15,1198,82.0,5,350000
+160,2,dropped_duplicate,13611,17267,Mahindra,KUV,4,35000,Individual,Petrol,Manual,18.15,1198,82.0,5,350000
+161,2,retained_first,14128,17914,Hyundai,i20,11,64000,Dealer,Petrol,Manual,18.5,1197,80.0,5,375000
+161,2,dropped_duplicate,15177,19247,Hyundai,i20,11,64000,Dealer,Petrol,Manual,18.5,1197,80.0,5,375000
+162,2,retained_first,14754,18701,Hyundai,Creta,4,7900,Dealer,Petrol,Manual,15.29,1591,121.3,5,1175000
+162,2,dropped_duplicate,14939,18949,Hyundai,Creta,4,7900,Dealer,Petrol,Manual,15.29,1591,121.3,5,1175000

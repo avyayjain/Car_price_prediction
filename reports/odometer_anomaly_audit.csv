@@ -1,0 +1,31 @@
+cleaned_row_position,original_unnamed_0,brand,model,vehicle_age,km_driven,selling_price,implied_km_per_year,seller_type,fuel_type,anomaly_reasons
+15242,19542,Mahindra,XUV500,5,3800000,1225000,760000.0,Dealer,Diesel,km_driven>500000;km_driven>=1000000
+11790,15108,Mercedes-Benz,E-Class,9,1325000,1350000,147222.22,Dealer,Diesel,km_driven>500000;km_driven>=1000000
+8701,11291,Toyota,Innova,6,950000,950000,158333.33,Dealer,Diesel,km_driven>500000;km_driven==selling_price
+4516,5754,Renault,Duster,4,850000,850000,212500.0,Dealer,Diesel,km_driven>500000;km_driven==selling_price
+6673,8565,Volkswagen,Vento,9,830000,380000,92222.22,Dealer,Diesel,km_driven>500000
+10742,13790,Hyundai,Creta,6,825000,825000,137500.0,Dealer,Diesel,km_driven>500000;km_driven==selling_price
+11508,14746,Volkswagen,Polo,5,820000,695000,164000.0,Dealer,Petrol,km_driven>500000
+7276,9367,Ford,Ecosport,6,720000,675000,120000.0,Dealer,Diesel,km_driven>500000
+9089,11792,Skoda,Rapid,5,675000,675000,135000.0,Dealer,Diesel,km_driven>500000;km_driven==selling_price
+7486,9636,Toyota,Fortuner,2,590000,2850000,295000.0,Dealer,Diesel,km_driven>500000
+2722,3477,Ford,Figo,10,570000,200000,57000.0,Dealer,Petrol,km_driven>500000
+10296,13242,Honda,Jazz,4,525000,525000,131250.0,Dealer,Petrol,km_driven>500000;km_driven==selling_price
+8278,10717,Maruti,Baleno,5,479000,479000,95800.0,Dealer,Diesel,km_driven==selling_price
+7327,9429,Skoda,Rapid,7,349000,349000,49857.14,Dealer,Diesel,km_driven==selling_price
+8515,11028,Volkswagen,Polo,10,199000,199000,19900.0,Dealer,Petrol,km_driven==selling_price
+4890,6232,Maruti,Alto,8,180000,180000,22500.0,Individual,Petrol,km_driven==selling_price
+11204,14357,Hyundai,i10,12,130000,130000,10833.33,Individual,Petrol,km_driven==selling_price
+0,0,Maruti,Alto,9,120000,120000,13333.33,Individual,Petrol,km_driven==selling_price
+8782,11395,Hyundai,Verna,14,120000,120000,8571.43,Individual,Diesel,km_driven==selling_price
+8405,10887,Maruti,Alto,12,110000,110000,9166.67,Individual,Petrol,km_driven==selling_price
+12491,15976,Maruti,Alto,16,100000,100000,6250.0,Individual,Petrol,km_driven==selling_price
+4322,5507,Maruti,Alto,16,90000,90000,5625.0,Individual,Petrol,km_driven==selling_price
+9113,11820,Maruti,Wagon R,14,90000,90000,6428.57,Individual,LPG,km_driven==selling_price
+736,944,Maruti,Alto,17,80000,80000,4705.88,Individual,Petrol,km_driven==selling_price
+5436,6930,Maruti,Alto,17,80000,80000,4705.88,Individual,Petrol,km_driven==selling_price
+9353,12110,Maruti,Wagon R,16,74000,74000,4625.0,Individual,Petrol,km_driven==selling_price
+7904,10205,Maruti,Alto,15,70000,70000,4666.67,Individual,Petrol,km_driven==selling_price
+14168,18154,Honda,City,22,70000,70000,3181.82,Individual,Petrol,km_driven==selling_price
+12183,15593,Maruti,Wagon R,17,50000,50000,2941.18,Individual,Petrol,km_driven==selling_price
+7740,9985,Mahindra,KUV,0,30000,400000,30000.0,Individual,Petrol,vehicle_age==0_and_km>10000

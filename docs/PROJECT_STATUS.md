@@ -1,24 +1,27 @@
 # Project Status — CarDekho Used-Car Price Intelligence
 
-- **Current Phase:** Phase 02 — Data Understanding and Exploratory Data Analysis (Completed; awaiting review & Phase 03 approval)
-- **Overall Status:** Phase 02 Complete (Pending Project-Owner Approval)
+- **Current Phase:** Phase 03 — Data Cleaning and Preparation (Completed — Pending Approval)
+- **Overall Status:** Phase 03 Complete (Ready for Review); Phase 04 Not Started
 - **Completed Phases:**
   - Phase 00: Project Setup and Environment (`0ca55479a25cf643f0c8374eddf6ce11417b94ee`)
   - Phase 01: Business Understanding and Dataset Acquisition (`c20252e10e506caa3e5fbde564a6fc7ea2875687`)
-  - Phase 02: Data Understanding and Exploratory Data Analysis
+  - Phase 02: Data Understanding and Exploratory Data Analysis (`cb6cb7fdc36ad80ff2a472308dcaeff7af120a75` / `54977db6cd5963bd16faff85494f9f92e352e651`)
+  - Pre-Phase-03 Environment Reconciliation: Completed (`requirements.txt` pins restored, `.venv-cardekho` Python `3.10.17` verified compatible via `uv pip check`)
+  - Phase 03: Data Cleaning and Preparation (pending commit & owner approval)
 - **Current Tasks:**
-  - Phase 02 completion report submitted for project-owner review
+  - Phase 03 verification, Git commit (`feat: complete phase 03 data cleaning and preparation`), and completion report
 - **Pending Tasks:**
-  - Phase 03: Data Cleaning and Preparation (awaiting Phase 02 approval)
-  - Project-owner review of `requirements.txt` unpinning vs. `pyproject.toml` pins (`DEC-008` / `uv pip check` 10 version-pin mismatches in `.venv`)
+  - Await project-owner approval of Phase 03 completion report before starting Phase 04
+  - Phase 04: Train/Validation/Test Splitting and Feature Engineering
 - **Blockers:**
-  - Awaiting project-owner approval before starting Phase 03
+  - None
 - **Latest Test Results:**
-  - `.\.venv\Scripts\python.exe -m pytest --cov=cardekho --cov-report=term-missing`: **36 passed, 0 warnings** in `5.37s` (`91%` statement coverage on `src/cardekho`; `src/cardekho/eda.py` `94%`)
-  - `.\.venv\Scripts\python.exe -m ruff check src tests`: **All checks passed!** (0 errors)
-  - `.\.venv\Scripts\python.exe -m ruff format --check src tests`: **11 files already formatted** (0 errors)
-  - Executed notebook (`notebooks/03_Exploratory_Data_Analysis.ipynb`): executed cleanly end-to-end via `nbconvert --execute` (exit code 0), saving `22` CSV tables (`reports/tables/`) and `13` visual artifacts (`12` PNG + `1` HTML in `reports/figures/`)
-  - Raw dataset integrity: `data/raw/cardekho_dataset.csv` (`1,359,890` bytes, `15,411 × 14`, SHA-256 `72481e7f9dbe00166742504d68fa5be466a0f271271c536316e1bf1af96a38b0`) verified unmodified before and after EDA
-- **Latest Git Commit:** Phase 02 commit pending on `master` (baseline `c20252e10e506caa3e5fbde564a6fc7ea2875687`)
-- **Next Action:** Review Phase 02 completion report (`reports/eda_findings.md`, `reports/data_quality_issue_register.md`) and authorize Phase 03 (Data Cleaning and Preparation)
+  - `.\.venv-cardekho\Scripts\python.exe -m pytest --cov=cardekho --cov-report=term-missing` -> **43 passed, 0 warnings** (`94%` statement coverage)
+  - `.\.venv-cardekho\Scripts\python.exe -m ruff check src tests` -> **All checks passed!** (`0` errors)
+  - `.\.venv-cardekho\Scripts\python.exe -m ruff format --check src tests` -> **15 files already formatted** (`0` errors)
+  - `uv pip check --python .\.venv-cardekho\Scripts\python.exe` -> **166** installed packages compatible
+  - Raw dataset integrity: `data/raw/cardekho_dataset.csv` (`1,359,890` bytes, `15,411 × 14`, SHA-256 `72481e7f9dbe00166742504d68fa5be466a0f271271c536316e1bf1af96a38b0`) verified unmodified before & after cleaning
+  - Cleaned interim dataset: `data/interim/cardekho_cleaned.csv` (`15,244 × 17`, SHA-256 `7e31c3276bce9e86d537c2b5737aa90143c556ae29a2c27eb918a74648cafd57`, idempotent `f(f(x)) == f(x)`)
+- **Latest Git Commit:** `54977db6cd5963bd16faff85494f9f92e352e651` on `master` (Phase 03 commit pending)
+- **Next Action:** Commit Phase 03 deliverables and await project-owner review before starting Phase 04
 - **Last Updated Date:** 2026-12-05
