@@ -1,0 +1,15 @@
+column,role,dtype,nunique,cardinality_tier
+Unnamed: 0,identifier_candidate,int64,15411,unique_id
+car_name,categorical,object,121,high (>50)
+brand,categorical,object,32,medium (10-50)
+model,categorical,object,120,high (>50)
+vehicle_age,numerical,int64,24,medium (10-50)
+km_driven,numerical,int64,3688,high (>50)
+seller_type,categorical,object,3,low (<10)
+fuel_type,categorical,object,5,low (<10)
+transmission_type,categorical,object,2,low (<10)
+mileage,numerical,float64,411,high (>50)
+engine,numerical,int64,110,high (>50)
+max_power,numerical,float64,342,high (>50)
+seats,numerical,int64,8,low (<10)
+selling_price,target,int64,1086,high (>50)

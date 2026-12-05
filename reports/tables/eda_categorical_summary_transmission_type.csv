@@ -1,0 +1,3 @@
+category,count,proportion,percentage,cumulative_pct,is_rare
+Manual,12225,0.7932645512945299,79.326,79.326,False
+Automatic,3186,0.20673544870547012,20.674,100.0,False

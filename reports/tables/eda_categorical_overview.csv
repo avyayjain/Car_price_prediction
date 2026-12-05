@@ -1,0 +1,7 @@
+column,unique_categories,top_category,top_count,top_pct,rare_lt_1pct_count,small_lt_30_rows_count
+car_name,121,Hyundai i20,906,5.879,92,57
+brand,32,Maruti,4992,32.392,18,14
+model,120,i20,906,5.879,91,56
+seller_type,3,Dealer,9539,61.897,0,0
+fuel_type,5,Petrol,7643,49.594,2,1
+transmission_type,2,Manual,12225,79.326,0,0

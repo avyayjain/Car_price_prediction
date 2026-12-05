@@ -41,6 +41,7 @@ data/processed/*
 *.feather
 *.xlsx
 !reports/experiment_log.csv
+!reports/tables/*.csv
 
 # Generated model artifacts and training logs
 models/*

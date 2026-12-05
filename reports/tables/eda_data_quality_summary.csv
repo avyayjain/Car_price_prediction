@@ -1,0 +1,8 @@
+issue_id,topic,affected_rows,classification,phase03_action
+DQ-01,Unnamed: 0 exported index,15411,Confirmed non-feature artifact,Drop before modeling/dedup checks
+DQ-02,Duplicate rows excl. Unnamed: 0,167,Confirmed duplicates (162 groups),Deduplicate prior to 70/15/15 split
+DQ-03,seats == 0,2,Confirmed data-entry error,"Replace 0 with NaN and impute/map by model (Honda City=5, Kicks=5)"
+DQ-04,vehicle_age == 0,5,Unusual / 1 suspicious (Mahindra KUV 30k km),Keep valid <1yr cars; evaluate km/age consistency rules
+DQ-05,"km_driven > 500,000 & km == price",12,Confirmed/suspicious errors (5 match price; 1 at 3.8M km),Flag/cap/treat km_driven anomalies with sensitivity test
+DQ-06,fuel_type == 'Electric' (Toyota Camry),4,Confirmed mislabeling (Camry Hybrids w/ 2494cc ICE),Relabel cautiously as Hybrid/Petrol or note rare class
+DQ-07,car_name (121) vs model (120) case mismatch,2,Confirmed case inconsistency ('ISUZU' vs 'Isuzu'),Canonicalize brand casing and drop redundant car_name

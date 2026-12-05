@@ -1,0 +1,20 @@
+seller_type,fuel_type,transmission_type,count,median,mean
+Dealer,Petrol,Manual,3423,445000.0,472635.6996786445
+Dealer,Diesel,Manual,3293,625000.0,705682.6601882782
+Individual,Petrol,Manual,2551,390000.0,425687.524500196
+Individual,Diesel,Manual,2481,608000.0,674642.0798065296
+Dealer,Diesel,Automatic,1394,1687500.0,2126512.1951219514
+Dealer,Petrol,Automatic,1194,690000.0,1101865.1591289781
+Individual,Petrol,Automatic,330,624000.0,839545.4545454546
+Individual,Diesel,Automatic,239,1400000.0,1886317.9916317991
+Dealer,CNG,Manual,216,365000.0,426208.3333333333
+Trustmark Dealer,Petrol,Manual,121,510000.0,543322.3140495868
+Individual,CNG,Manual,69,380000.0,381942.02898550726
+Individual,LPG,Manual,28,162500.0,191107.14285714287
+Trustmark Dealer,Petrol,Automatic,24,625000.0,675166.6666666666
+Dealer,LPG,Manual,16,245000.0,232812.5
+Trustmark Dealer,CNG,Manual,16,405000.0,456812.5
+Trustmark Dealer,Diesel,Manual,11,690000.0,791727.2727272727
+Dealer,Electric,Automatic,3,1850000.0,1804666.6666666667
+Individual,Electric,Automatic,1,2000000.0,2000000.0
+Trustmark Dealer,Diesel,Automatic,1,985000.0,985000.0

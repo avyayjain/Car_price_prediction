@@ -109,3 +109,32 @@
 - **Issues and Resolutions:**
   - *Issue:* `python -m jupyter nbconvert` initially invoked global Python 3.9 `jupyter-nbconvert.EXE` on `PATH`, failing with `ModuleNotFoundError: No module named 'cardekho'`. *Resolution:* Registered `.venv-cardekho` as kernel `cardekho-py310`, set notebook `kernelspec` metadata to `cardekho-py310`, and invoked `.\.venv-cardekho\Scripts\python.exe -m nbconvert`. Both notebooks then executed cleanly.
 - **Next Steps:** Commit Phase 01 deliverables cleanly, provide Phase 01 completion report, and await approval before Phase 02.
+
+
+---
+
+## 2026-12-05 — Phase 02: Data Understanding and Exploratory Data Analysis
+
+- **Phase:** Phase 02 (Data Understanding and Exploratory Data Analysis)
+- **Work Completed:**
+  - Verified raw dataset integrity (`data/raw/cardekho_dataset.csv`, `1,359,890` bytes, `15,411 × 14`, SHA-256 `72481e7f9dbe00166742504d68fa5be466a0f271271c536316e1bf1af96a38b0`) unchanged before and after all EDA runs.
+  - Reconciled active Python environment after pre-Phase-02 workspace change (`.venv-cardekho` removed locally, `requirements.txt` unpinned in working tree, and `.venv` recreated on Python `3.10.17` with unpinned runtime packages); preserved `.venv`, installed dev/notebook tools + editable `cardekho` (`--no-deps -e .`), re-registered `cardekho-py310` kernel to `.venv`, restored Phase 01 notebooks from `HEAD` after IDE output stripping, and logged `DEC-008`.
+  - Implemented read-only exploratory helpers in `src/cardekho/eda.py` (`classify_feature_types`, `compute_numeric_summary`, `compute_categorical_summary`, `compute_bivariate_correlations`, `compute_grouped_target_summary`, `compute_correlation_matrix`, `inspect_duplicate_candidates`) and 7 unit tests in `tests/test_eda.py`.
+  - Created and executed `notebooks/03_Exploratory_Data_Analysis.ipynb` covering Sections A–H: reproducibility/validation, structure/cardinality, univariate numerical (+ `log1p(selling_price)` view), univariate categorical, bivariate numerical & categorical (`brand`, `model`, `fuel_type`, `transmission_type`, `seller_type`, `seats`), multivariate correlations & interactions, all 7 data-quality checks (`DQ-01`–`DQ-07`), and evidence-based Phase 03–06 recommendations.
+  - Exported `22` CSV summary tables in `reports/tables/` (added `!reports/tables/*.csv` in `.gitignore`, logged `DEC-009`), `12` PNG figures + `1` interactive Plotly HTML chart in `reports/figures/`, and authored `reports/eda_findings.md` and `reports/data_quality_issue_register.md`.
+  - Updated `docs/DATA_DICTIONARY.md`, `docs/DECISIONS.md`, `docs/PROJECT_PLAN.md`, `docs/PROJECT_STATUS.md`, and `docs/DEVELOPMENT_LOG.md`.
+- **Files Created:**
+  - `src/cardekho/eda.py`, `tests/test_eda.py`
+  - `notebooks/03_Exploratory_Data_Analysis.ipynb`
+  - `reports/eda_findings.md`, `reports/data_quality_issue_register.md`
+  - `reports/tables/eda_*.csv` (`22` summary tables)
+  - `reports/figures/eda_*.png` (`12` figures) and `reports/figures/eda_interactive_price_power_age.html`
+- **Files Modified:**
+  - `.gitignore` (`!reports/tables/*.csv`), `docs/DATA_DICTIONARY.md`, `docs/DECISIONS.md`, `docs/PROJECT_PLAN.md`, `docs/PROJECT_STATUS.md`, `docs/DEVELOPMENT_LOG.md` (plus pre-existing unstaged `requirements.txt` modification from user environment consolidation)
+- **Commands Executed:**
+  - `.\.venv\Scripts\python.exe -m nbconvert --to notebook --execute --inplace notebooks\03_Exploratory_Data_Analysis.ipynb` -> exit code 0 (`<1` MB executed notebook)
+  - `.\.venv\Scripts\python.exe -m ruff check src tests` -> `All checks passed!` (exit code 0)
+  - `.\.venv\Scripts\python.exe -m ruff format --check src tests` -> `11 files already formatted` (exit code 0)
+  - `.\.venv\Scripts\python.exe -m pytest --cov=cardekho --cov-report=term-missing` -> **36 passed, 0 warnings** in `5.37s` (`91%` statement coverage)
+  - `uv pip check --python .\.venv\Scripts\python.exe` -> `168` packages checked; surfaced `10` version-pin mismatches between `.venv`'s unpinned runtime installs and `pyproject.toml` `==` pins (documented in `DEC-008`)
+- **Next Steps:** Run `pre-commit run --all-files`, commit Phase 02 deliverables, deliver the Phase 02 completion report, and await project-owner approval before starting Phase 03.

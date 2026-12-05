@@ -1,0 +1,15 @@
+column,dtype,non_null,missing_count,nunique
+Unnamed: 0,int64,15411,0,15411
+car_name,object,15411,0,121
+brand,object,15411,0,32
+model,object,15411,0,120
+vehicle_age,int64,15411,0,24
+km_driven,int64,15411,0,3688
+seller_type,object,15411,0,3
+fuel_type,object,15411,0,5
+transmission_type,object,15411,0,2
+mileage,float64,15411,0,411
+engine,int64,15411,0,110
+max_power,float64,15411,0,342
+seats,int64,15411,0,8
+selling_price,int64,15411,0,1086

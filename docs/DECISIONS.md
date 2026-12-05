@@ -59,3 +59,19 @@ This log records significant technical, tooling, and methodological decisions ma
 - **Context:** The Kaggle source `manishkr1754/cardekho-used-car-data` (Version 2) distributes `cardekho_dataset.csv` (`1,359,890` bytes, `15,411 × 14`).
 - **Decision:** Store the file unchanged under `data/raw/cardekho_dataset.csv` (preserving the original filename), set `data.raw_filename: "cardekho_dataset.csv"` in `configs/config.yaml`, and enforce read-only SHA-256 checksum verification (`72481e7f9dbe00166742504d68fa5be466a0f271271c536316e1bf1af96a38b0`) in `tests/test_phase01_acquisition.py`.
 - **Rationale:** Preserves exact provenance and prevents accidental mutation of the raw source file across subsequent phases.
+
+## DEC-008: Reconcile Active Python 3.10.17 `.venv` Environment After Pre-Phase-02 Changes
+- **Date:** 2026-12-05
+- **Phase:** Phase 02
+- **Status:** Adopted (User-Initiated Environment Consolidation)
+- **Context:** Between Phase 01 approval and Phase 02 execution, `.venv-cardekho` was removed locally, `requirements.txt` was unpinned in the working tree, and `.venv` was recreated on Python `3.10.17` with newer unpinned runtime packages (`pandas==2.3.3`, `numpy==2.2.6`, `scipy==1.15.3`, `scikit-learn==1.7.2`, `matplotlib==3.10.9`, `seaborn==0.13.2`, `plotly==7.2.0`, `statsmodels==0.15.0`, `xgboost==3.2.0`, `catboost==1.2.10`, `shap==0.49.1`, `optuna==5.1.0`, `streamlit==1.65.0`, `joblib==1.6.0`).
+- **Decision:** Preserve the active Python `3.10.17` `.venv` without overwriting its runtime packages, install `pytest`/`ruff`/`pre-commit`/`nbconvert`/`jupyter` plus editable `cardekho` (`--no-deps -e .`) into `.venv`, re-register the `cardekho-py310` Jupyter kernel to `.venv\Scripts\python.exe`, and keep the `requirements.txt` and `pyproject.toml` pin discrepancy explicitly documented for project-owner review (no silent overwrite of `pyproject.toml` pins).
+- **Rationale:** Ensures all Phase 02 tests, notebooks, and linters run cleanly on the active `.venv` while maintaining full transparency about runtime package versions (`uv pip check` reports 10 pin mismatches against `pyproject.toml`, zero import/test failures).
+
+## DEC-009: Track EDA Summary Tables (`reports/tables/*.csv`) in Git
+- **Date:** 2026-12-05
+- **Phase:** Phase 02
+- **Status:** Approved
+- **Context:** Root `.gitignore` originally ignored all `*.csv` files except `!reports/experiment_log.csv`, which inadvertently excluded Phase 02 EDA summary CSV tables in `reports/tables/` while `reports/figures/*.png` were tracked.
+- **Decision:** Add `!reports/tables/*.csv` to `.gitignore` so non-sensitive, aggregated EDA and evaluation tables under `reports/tables/` are version-controlled, while `data/raw/*`, `data/interim/*`, `data/processed/*`, and arbitrary `*.csv` files remain strictly ignored.
+- **Rationale:** Keeps analytical tables reproducible and paired with `reports/figures/` and `reports/eda_findings.md` without risking dataset leakage into Git.

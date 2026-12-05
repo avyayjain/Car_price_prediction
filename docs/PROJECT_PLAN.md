@@ -11,15 +11,15 @@ Authoritative reference: [`docs/MASTER_DEVELOPMENT_SPEC.md`](MASTER_DEVELOPMENT_
 - **Deliverables:** Directory tree with `.gitkeep` placeholders, `src/cardekho/*`, `configs/config.yaml`, `pyproject.toml`, `requirements.txt`, `requirements-dev.txt`, `.gitignore`, `.env.example`, `.pre-commit-config.yaml`, `Makefile`, `LICENSE`, `README.md`, `tests/test_project_setup.py`, and initial `docs/*` files.
 - **Acceptance Criteria:** `cardekho` imports from `src/cardekho`, all dependencies import cleanly on Python 3.10.17, `pytest` passes 100%, `ruff check` and `ruff format --check` pass with zero errors, `.venv` remains untouched, and tracking docs reflect actual verified results.
 
-### Phase 01: Business Understanding and Dataset Acquisition `[COMPLETED — Pending Approval]`
+### Phase 01: Business Understanding and Dataset Acquisition `[COMPLETED — Commit c20252e]`
 - **Objectives:** Formalize business success criteria and pricing intelligence use cases; acquire the CarDekho raw dataset into `data/raw/`; inspect raw schema without data leakage; update `configs/config.yaml` and `docs/DATA_DICTIONARY.md` with observed facts.
 - **Deliverables:** Verified raw CSV (`data/raw/cardekho_dataset.csv`), `notebooks/01_Business_Understanding.ipynb`, `notebooks/02_Dataset_Acquisition_and_Initial_Inspection.ipynb`, `docs/RESEARCH_QUESTIONS_AND_HYPOTHESES.md`, `docs/DATA_DICTIONARY.md`, `reports/dataset_source.md`, `reports/dataset_suitability_report.md`, and `tests/test_phase01_acquisition.py`.
 - **Acceptance Criteria:** Raw file integrity verified (`15,411 × 14`, byte size and SHA-256 checksum documented); zero unverified schema assumptions; executed notebooks succeed reproducibly; `DATA_DICTIONARY.md` reflects actual CSV columns.
 
-### Phase 02: Data Understanding and Exploratory Data Analysis (EDA)
-- **Objectives:** Profile distributions, missingness, duplicates, outliers, unit inconsistencies, target (`selling_price`) skewness, age/depreciation patterns, and brand resale signals.
-- **Deliverables:** Reproducible EDA notebook(s) in `notebooks/`, summary statistics tables in `reports/tables/`, and EDA visualizations in `reports/figures/`.
-- **Acceptance Criteria:** All findings backed by executed notebook/script outputs; anomalies and data-cleaning rules explicitly catalogued in `docs/DECISIONS.md`.
+### Phase 02: Data Understanding and Exploratory Data Analysis (EDA) `[COMPLETED — Pending Approval]`
+- **Objectives:** Profile distributions, missingness, duplicates, outliers, unit inconsistencies, target (`selling_price`) skewness, age/depreciation patterns, brand resale signals, and all 7 flagged data-quality anomalies without altering raw data.
+- **Deliverables:** Read-only helper module `src/cardekho/eda.py`, unit tests `tests/test_eda.py`, executed notebook `notebooks/03_Exploratory_Data_Analysis.ipynb` (Sections A–H), `22` summary CSV tables in `reports/tables/`, `12` static PNG figures + `1` interactive HTML chart in `reports/figures/`, `reports/eda_findings.md`, and `reports/data_quality_issue_register.md`.
+- **Acceptance Criteria:** All findings backed by executed notebook/script outputs; raw CSV SHA-256 verified unchanged; anomalies and Phase 03 preparation implications explicitly catalogued in `reports/data_quality_issue_register.md`, `docs/DATA_DICTIONARY.md`, and `docs/DECISIONS.md`.
 
 ### Phase 03: Data Cleaning and Preparation
 - **Objectives:** Implement deterministic, testable cleaning functions in `src/cardekho/` (string-to-numeric unit parsing, duplicate handling, invalid record filtering, consistent brand/model extraction) without fitting data-dependent imputers/scalers across split boundaries.

@@ -1,0 +1,4 @@
+category,count,proportion,percentage,cumulative_pct,is_rare
+Dealer,9539,0.6189734605152164,61.897,61.897,False
+Individual,5699,0.36980079164233337,36.98,98.877,False
+Trustmark Dealer,173,0.011225747842450198,1.123,100.0,False
