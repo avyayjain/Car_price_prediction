@@ -7,17 +7,23 @@ import html
 import streamlit as st
 
 from app.components.charts import cached_integrity_status
-from app.components.metric_cards import MetricCardSpec, render_metric_strip
+from app.components.metric_cards import MetricCardSpec, render_caution, render_metric_strip
 from app.components.navigation import (
     CHAPTERS,
     open_predictor,
     select_chapter,
     start_presentation,
 )
+from cardekho.currency import (
+    EXCHANGE_RATE_DISCLOSURE,
+    INDIAN_MARKET_ORIGIN_NOTE,
+    format_inr_as_eur,
+    format_inr_as_eur_compact,
+)
 
 
 def render_landing() -> None:
-    """Render the editorial landing view with CTAs, verified stats, and chapter map."""
+    """Render the editorial landing view with CTAs, verified EUR stats, and chapter map."""
     integrity = cached_integrity_status()
 
     st.markdown(
@@ -67,7 +73,7 @@ def render_landing() -> None:
             ),
             MetricCardSpec(
                 label="Final Test MAE",
-                value="₹90,196",
+                value=format_inr_as_eur(90_195.75, decimals=2),
                 scope="Test",
                 note="Single-use holdout (n = 2,287) · MdAPE 9.54% · R² 0.9493",
             ),
@@ -82,15 +88,22 @@ def render_landing() -> None:
 
     st.markdown("<div class='section-spacer'></div>", unsafe_allow_html=True)
 
+    render_caution(
+        "Currency Conversion & Market-Origin Notice",
+        f"{EXCHANGE_RATE_DISCLOSURE} {INDIAN_MARKET_ORIGIN_NOTE}",
+    )
+
     left, right = st.columns([1.15, 1.0])
     with left:
         st.markdown("### Project Overview")
+        min_price_eur = format_inr_as_eur(40_000, decimals=0)
+        max_price_eur = format_inr_as_eur_compact(39_500_000)
         st.markdown(
-            """
-            Used-car pricing in India spans entry-level hatchbacks at **₹40,000** up to exotic luxury
-            imports at **₹3.95 Cr**. Informal manual quotes routinely misprice vehicles because age,
-            odometer wear, engine power, fuel type, transmission, and brand prestige interact
-            non-linearly.
+            f"""
+            Used-car listings in the CarDekho dataset span entry-level hatchbacks at
+            **{min_price_eur}** up to exotic luxury imports at **{max_price_eur}** (displayed in
+            EUR). Informal manual quotes routinely misprice vehicles because age, odometer wear,
+            engine power, fuel type, transmission, and brand prestige interact non-linearly.
 
             This application walks step by step through the **entire lifecycle** of building,
             validating, explaining, and deploying a leakage-safe valuation system—from raw Kaggle
@@ -103,7 +116,7 @@ def render_landing() -> None:
             st.success(
                 f"Artifact Integrity Verified: `{integrity.experiment_id}` "
                 f"(SHA-256 `{integrity.model_sha256[:12]}...`) loaded read-only; "
-                "`data/processed/test.csv` is never accessed."
+                "`data/processed/test.csv` is never loaded or analysed here."
             )
         else:
             st.warning(

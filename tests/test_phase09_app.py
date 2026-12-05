@@ -1,9 +1,11 @@
-"""Phase 09 tests for artifact integrity, validation, prediction, navigation, and AppTest UI."""
+"""Phase 09 tests for artifact integrity, EUR currency display, validation, and AppTest UI."""
 
 from __future__ import annotations
 
 import ast
 import hashlib
+import json
+import math
 import shutil
 from pathlib import Path
 from typing import Any
@@ -11,6 +13,13 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import pytest
+from app.components.charts import (
+    build_age_curve_chart,
+    build_brand_resale_chart,
+    build_cv_benchmark_chart,
+    build_optuna_history_chart,
+    build_price_distribution_chart,
+)
 from app.components.navigation import (
     MAX_CHAPTER_INDEX,
     MODE_EXPLORE,
@@ -29,6 +38,8 @@ from app.components.navigation import (
     toggle_focus_mode,
 )
 from app.components.prediction_form import (
+    DEFAULT_ASKING_PRICE_EUR,
+    build_prediction_download_payload,
     init_prediction_state,
     reset_prediction_state,
     sync_brand_model_state,
@@ -51,13 +62,25 @@ from cardekho.app_data import (
 )
 from cardekho.app_validation import (
     APPROVED_PREDICTOR_COLUMNS,
-    format_inr,
-    format_inr_compact,
+    PredictionResult,
     predict_vehicle_price,
     resolve_brand_model_selection,
     validate_vehicle_inputs,
 )
 from cardekho.cleaning_rules import DOMAIN_FEATURE_COLUMNS
+from cardekho.currency import (
+    CURRENCY_CONFIG,
+    EXCHANGE_RATE_DISCLOSURE,
+    INDIAN_MARKET_ORIGIN_NOTE,
+    convert_eur_to_inr,
+    convert_inr_columns_to_eur,
+    convert_inr_series_to_eur,
+    convert_inr_to_eur,
+    format_eur,
+    format_eur_compact,
+    format_inr_as_eur,
+    format_inr_as_eur_compact,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -91,20 +114,114 @@ def _valid_synthetic_payload() -> dict[str, Any]:
     }
 
 
-def test_inr_indian_number_formatting() -> None:
-    """Verify exact Indian comma grouping and edge cases in format_inr."""
-    assert format_inr(90195.75) == "₹90,195.75"
-    assert format_inr(1234567.89) == "₹12,34,567.89"
-    assert format_inr(39500000, decimals=0) == "₹3,95,00,000"
-    assert format_inr(556000, decimals=0) == "₹5,56,000"
-    assert format_inr(999, decimals=0) == "₹999"
-    assert format_inr(-125000, decimals=0) == "-₹1,25,000"
-    assert format_inr_compact(17_500_000) == "₹1.75 Cr"
-    assert format_inr_compact(556_000) == "₹5.56 L"
+def _collect_rendered_ui_text(at: AppTest) -> str:
+    """Collect visible markdown, caption, info, error, and metric text from an AppTest run."""
+    parts: list[str] = []
+    for elem in at.markdown:
+        parts.append(str(elem.value))
+    for elem in at.caption:
+        parts.append(str(elem.value))
+    for elem in at.info:
+        parts.append(str(elem.value))
+    for elem in at.warning:
+        parts.append(str(elem.value))
+    for elem in at.metric:
+        parts.append(f"{elem.label} {elem.value} {elem.delta}")
+    return "\n".join(parts)
+
+
+def test_central_currency_configuration_single_source_of_truth() -> None:
+    """Verify ECB rate metadata is centralized in currency.py and UI contains zero INR symbols."""
+    assert CURRENCY_CONFIG.base_currency == "INR"
+    assert CURRENCY_CONFIG.display_currency == "EUR"
+    assert CURRENCY_CONFIG.currency_symbol == "€"
+    assert CURRENCY_CONFIG.inr_per_eur == pytest.approx(100.427)
+    assert CURRENCY_CONFIG.effective_date == "4 December 2026"
+    assert CURRENCY_CONFIG.iso_date == "2026-12-04"
+    assert "European Central Bank" in CURRENCY_CONFIG.source
+    assert "1 EUR = 100.427 INR" in EXCHANGE_RATE_DISCLOSURE
+    assert "4 December 2026" in EXCHANGE_RATE_DISCLOSURE
+    assert "historical Indian used-car listings" in INDIAN_MARKET_ORIGIN_NOTE
+
+    # Ensure literal 100.427 exists strictly in src/cardekho/currency.py across src/ and app/
+    currency_path = (REPO_ROOT / "src" / "cardekho" / "currency.py").resolve()
+    code_files = list((REPO_ROOT / "src").rglob("*.py")) + list((REPO_ROOT / "app").rglob("*.py"))
+    for py_file in code_files:
+        text = py_file.read_text(encoding="utf-8")
+        if py_file.resolve() != currency_path:
+            assert "100.427" not in text, (
+                f"Hardcoded exchange rate found outside currency.py in {py_file}"
+            )
+
+    # Ensure UI modules contain zero ₹ symbols or Lakh/Crore currency labels
+    ui_files = list((REPO_ROOT / "app").rglob("*.py")) + [
+        REPO_ROOT / "src" / "cardekho" / "app_data.py",
+        REPO_ROOT / "src" / "cardekho" / "app_validation.py",
+        currency_path,
+    ]
+    for ui_file in ui_files:
+        text = ui_file.read_text(encoding="utf-8")
+        assert "\u20b9" not in text, f"Unexpected '₹' symbol found in {ui_file}"
+        assert "Lakh" not in text, f"Unexpected 'Lakh' label found in {ui_file}"
+        assert "Crore" not in text, f"Unexpected 'Crore' label found in {ui_file}"
+
+
+def test_inr_to_eur_conversion_and_formatting() -> None:
+    """Verify exact INR-to-EUR conversions, edge cases, Series/DataFrame helpers, and EUR labels."""
+    assert convert_inr_to_eur(90_195.75) == pytest.approx(90_195.75 / 100.427)
+    assert convert_inr_to_eur(556_000.0) == pytest.approx(556_000.0 / 100.427)
+    assert convert_inr_to_eur(0.0) == 0.0
+
+    neg_zero = convert_inr_to_eur(-0.0)
+    assert neg_zero == 0.0
+    assert math.copysign(1.0, neg_zero) > 0.0
+
+    neg_val = convert_inr_to_eur(-125_000.0)
+    assert neg_val == pytest.approx(-125_000.0 / 100.427)
+
+    roundtrip = convert_eur_to_inr(convert_inr_to_eur(640_000.0))
+    assert roundtrip == pytest.approx(640_000.0)
+
+    for bad_input in (True, False, float("nan"), float("inf"), float("-inf"), "bad", None):
+        with pytest.raises(ValueError):
+            convert_inr_to_eur(bad_input)  # type: ignore[arg-type]
+
     with pytest.raises(ValueError):
-        format_inr(float("nan"))
+        convert_inr_to_eur(1000.0, rate=0.0)
+
+    # Formatting checks
+    assert format_eur(898.1225) == "€898.12"
+    assert format_eur(5536.36, decimals=0) == "€5,536"
+    assert format_eur(-1244.68, decimals=0) == "-€1,245"
+    assert format_eur(-0.0, decimals=2) == "€0.00"
+    assert format_eur(-0.001, decimals=0) == "€0"
+    assert format_eur_compact(898.12) == "€898"
+    assert format_eur_compact(5_536.36) == "€5.54k"
+    assert format_eur_compact(393_320.52) == "€393.32k"
+    assert format_eur_compact(1_250_000.0) == "€1.25M"
+    assert format_eur_compact(-5_536.36) == "-€5.54k"
+    assert format_inr_as_eur(90_195.75, decimals=2) == "€898.12"
+    assert format_inr_as_eur_compact(556_000.0) == "€5.54k"
+
+    # Series & DataFrame conversion helpers
+    s = pd.Series([100_427.0, -0.0, float("nan"), -200_854.0])
+    s_eur = convert_inr_series_to_eur(s)
+    assert s_eur.iloc[0] == pytest.approx(1000.0)
+    assert s_eur.iloc[1] == 0.0
+    assert math.copysign(1.0, float(s_eur.iloc[1])) > 0.0
+    assert np.isnan(s_eur.iloc[2])
+    assert s_eur.iloc[3] == pytest.approx(-2000.0)
+
     with pytest.raises(ValueError):
-        format_inr(True)
+        convert_inr_series_to_eur(pd.Series([True, False]))
+    with pytest.raises(ValueError):
+        convert_inr_series_to_eur(pd.Series([100.0, float("inf")]))
+
+    df_in = pd.DataFrame({"price_inr": [100_427.0, 200_854.0], "pct_deviation": [12.5, -18.0]})
+    df_out = convert_inr_columns_to_eur(df_in, {"price_inr": "price_eur"}, drop_source=True)
+    assert "price_inr" not in df_out.columns
+    assert list(df_out["price_eur"]) == pytest.approx([1000.0, 2000.0])
+    assert list(df_out["pct_deviation"]) == pytest.approx([12.5, -18.0])
 
 
 def test_artifact_integrity_and_locked_model_hashes_unchanged() -> None:
@@ -142,14 +259,12 @@ def test_artifact_integrity_detects_missing_and_tampered_files(tmp_path: Path) -
         configs_dir / "app_reference_schema.json",
     )
 
-    # Missing binary
     missing_report = verify_artifact_integrity(tmp_path)
     assert not missing_report.is_ready_for_inference
     assert not missing_report.model_exists
     with pytest.raises(FileNotFoundError):
         load_final_model_verified(tmp_path)
 
-    # Tampered binary
     fake_model = models_dir / "final_model.joblib"
     fake_model.write_bytes(b"corrupted-binary")
     tampered_report = verify_artifact_integrity(tmp_path)
@@ -167,7 +282,6 @@ def test_brand_model_compatibility_and_reset() -> None:
     assert not reset_ok
     assert note_ok is None
 
-    # Switching brand while holding Swift must reset away from Swift
     resolved, was_reset, note = resolve_brand_model_selection("Hyundai", "Swift", schema)
     assert was_reset
     assert resolved in schema["brand_to_models"]["Hyundai"]
@@ -211,15 +325,14 @@ def test_valid_and_invalid_input_validation_rules() -> None:
         assert not res.is_valid, f"Expected failure for {patch}"
         assert res.errors
 
-    # Missing predictor key
     incomplete = _valid_synthetic_payload()
     incomplete.pop("engine")
     res_missing = validate_vehicle_inputs(incomplete, schema)
     assert not res_missing.is_valid
 
 
-def test_synthetic_and_real_prediction_and_non_finite_guard() -> None:
-    """Verify synthetic & loaded model predictions and rejection of non-positive/NaN outputs."""
+def test_synthetic_and_real_prediction_and_eur_boundary_conversion() -> None:
+    """Verify internal inference remains in INR and converts strictly once to EUR on exit."""
     schema = load_reference_schema(REPO_ROOT)
     res = validate_vehicle_inputs(_valid_synthetic_payload(), schema)
     assert res.cleaned_df is not None
@@ -227,22 +340,113 @@ def test_synthetic_and_real_prediction_and_non_finite_guard() -> None:
     syn_out = predict_vehicle_price(
         _SyntheticPredictor(640_000.0),
         res.cleaned_df,
-        asking_price_inr=500_000.0,
+        asking_price_eur=5_000.0,
     )
     assert syn_out.predicted_price_inr == pytest.approx(640_000.0)
-    assert syn_out.formatted_price_inr == "₹6,40,000"
+    expected_eur = 640_000.0 / 100.427
+    assert syn_out.predicted_price_eur == pytest.approx(expected_eur)
+    assert syn_out.formatted_price_eur == "€6,373"
+    assert syn_out.formatted_compact_eur == "€6.37k"
+    assert syn_out.asking_price_eur == pytest.approx(5_000.0)
+    assert syn_out.asking_price_inr == pytest.approx(5_000.0 * 100.427)
+    # Percentage deviation must be invariant between INR and EUR scales
+    expected_pct_dev = ((5_000.0 - expected_eur) / expected_eur) * 100.0
+    assert syn_out.pct_deviation == pytest.approx(expected_pct_dev)
     assert syn_out.pricing_signal_label == "below_reference"
+    assert syn_out.age_band_context is not None
+    assert syn_out.age_band_context["test_mae_eur"] == pytest.approx(81_669.34 / 100.427)
+    assert syn_out.age_band_context["formatted_test_mae_eur"] == format_eur(81_669.34 / 100.427)
+
+    # Download JSON payload preserves EUR values + metadata disclosure
+    payload_json = json.loads(build_prediction_download_payload(syn_out))
+    assert payload_json["display_currency"] == "EUR"
+    assert payload_json["predicted_selling_price_eur"] == pytest.approx(round(expected_eur, 2))
+    assert payload_json["asking_price_eur"] == pytest.approx(5_000.0)
+    assert payload_json["pct_deviation"] == pytest.approx(round(expected_pct_dev, 2))
+    assert payload_json["exchange_rate"]["inr_per_eur"] == pytest.approx(100.427)
+    assert payload_json["exchange_rate"]["effective_date"] == "4 December 2026"
+
+    # Providing both asking_price_inr and asking_price_eur must raise
+    with pytest.raises(ValueError, match="not both"):
+        predict_vehicle_price(
+            _SyntheticPredictor(640_000.0),
+            res.cleaned_df,
+            asking_price_inr=500_000.0,
+            asking_price_eur=5_000.0,
+        )
 
     # Reject zero, negative, NaN, inf predictions
     for bad_pred in (0.0, -1500.0, float("nan"), float("inf")):
         with pytest.raises(ValueError, match="non-positive|non-finite"):
             predict_vehicle_price(_SyntheticPredictor(bad_pred), res.cleaned_df)
 
-    # Real frozen model inference check
+    # Real frozen model inference check: internal INR positive & single-step EUR conversion
     real_model, _, _ = load_final_model_verified(REPO_ROOT)
     real_out = predict_vehicle_price(real_model, res.cleaned_df)
     assert np.isfinite(real_out.predicted_price_inr)
     assert real_out.predicted_price_inr > 0.0
+    assert real_out.predicted_price_eur == pytest.approx(
+        real_out.predicted_price_inr / CURRENCY_CONFIG.inr_per_eur
+    )
+
+
+def test_metric_invariance_and_chart_eur_outputs() -> None:
+    """Verify non-monetary metrics stay invariant and Plotly charts expose EUR titles/axes."""
+    cand_df = load_approved_report_csv("phase07_candidate_comparison.csv", project_root=REPO_ROOT)
+    cand_eur = convert_inr_columns_to_eur(
+        cand_df,
+        {"val_mae": "val_mae_eur", "val_rmse": "val_rmse_eur"},
+        drop_source=True,
+    )
+    assert np.allclose(cand_eur["val_r2"].to_numpy(), cand_df["val_r2"].to_numpy())
+    assert np.allclose(cand_eur["val_mdape"].to_numpy(), cand_df["val_mdape"].to_numpy())
+    assert np.allclose(
+        cand_eur["val_mae_eur"].to_numpy(),
+        cand_df["val_mae"].to_numpy() / CURRENCY_CONFIG.inr_per_eur,
+    )
+
+    sig_df = load_approved_report_csv("market_pricing_signals.csv", project_root=REPO_ROOT)
+    sig_sub = sig_df.head(50)
+    sig_eur = convert_inr_columns_to_eur(
+        sig_sub,
+        {"actual_price_inr": "actual_price_eur", "predicted_price_inr": "predicted_price_eur"},
+        drop_source=True,
+    )
+    recomputed_inr_pct = (
+        (sig_sub["actual_price_inr"] - sig_sub["predicted_price_inr"])
+        / sig_sub["predicted_price_inr"]
+        * 100.0
+    )
+    recomputed_eur_pct = (
+        (sig_eur["actual_price_eur"] - sig_eur["predicted_price_eur"])
+        / sig_eur["predicted_price_eur"]
+        * 100.0
+    )
+    assert np.allclose(recomputed_eur_pct.to_numpy(), recomputed_inr_pct.to_numpy(), atol=1e-12)
+    assert np.allclose(
+        np.round(recomputed_eur_pct.to_numpy(), 2),
+        sig_eur["pct_deviation"].to_numpy(),
+        atol=1e-6,
+    )
+
+    # Check representative Plotly charts have EUR labels and zero INR / ₹ symbols
+    cv_df = load_approved_report_csv("cross_validation_results.csv", project_root=REPO_ROOT)
+    opt_df = load_approved_report_csv("optuna_trial_results.csv", project_root=REPO_ROOT)
+    age_df = load_approved_report_csv("age_price_analysis.csv", project_root=REPO_ROOT)
+    brand_df = load_approved_report_csv("brand_resale_intelligence.csv", project_root=REPO_ROOT)
+
+    figs = [
+        build_price_distribution_chart(sig_df),
+        build_cv_benchmark_chart(cv_df),
+        build_optuna_history_chart(opt_df),
+        build_age_curve_chart(age_df, view_mode="Observed Cross-Sectional Data"),
+        build_age_curve_chart(age_df, view_mode="Model-Estimated Fixed Spec"),
+        build_brand_resale_chart(brand_df),
+    ]
+    for fig in figs:
+        fig_json = fig.to_json()
+        assert "\u20b9" not in fig_json
+        assert "EUR" in fig_json
 
 
 def test_report_csv_loaders_reject_missing_and_malformed_files(tmp_path: Path) -> None:
@@ -257,7 +461,6 @@ def test_report_csv_loaders_reject_missing_and_malformed_files(tmp_path: Path) -
     with pytest.raises(FileNotFoundError):
         get_figure_path("nonexistent_figure.png", project_root=REPO_ROOT)
 
-    # Malformed CSV missing required columns
     rep_dir = tmp_path / "reports"
     rep_dir.mkdir(parents=True)
     bad_csv = rep_dir / "cluster_profiles.csv"
@@ -278,11 +481,11 @@ def test_navigation_state_and_reset_controls() -> None:
     assert next_chapter(state) == 2
     assert prev_chapter(state) == 1
     assert prev_chapter(state) == 0
-    assert prev_chapter(state) == 0  # clamps at 0
+    assert prev_chapter(state) == 0
 
     assert open_predictor(state) == 10
     assert select_chapter(state, MAX_CHAPTER_INDEX) == MAX_CHAPTER_INDEX
-    assert next_chapter(state) == MAX_CHAPTER_INDEX  # clamps at 11
+    assert next_chapter(state) == MAX_CHAPTER_INDEX
 
     assert set_navigation_mode(state, MODE_EXPLORE) == MODE_EXPLORE
     assert toggle_focus_mode(state) is True
@@ -291,11 +494,13 @@ def test_navigation_state_and_reset_controls() -> None:
 
     schema = load_reference_schema(REPO_ROOT)
     init_prediction_state(state, schema)
+    assert state["pred_asking_price"] == DEFAULT_ASKING_PRICE_EUR
     state["pred_vehicle_age"] = 14
     state["pred_km_driven"] = 180_000
     state["pred_last_result"] = "stale"
     reset_prediction_state(state, schema)
     assert state["pred_vehicle_age"] != 14
+    assert state["pred_asking_price"] == DEFAULT_ASKING_PRICE_EUR
     assert state["pred_last_result"] is None
 
 
@@ -309,6 +514,7 @@ def test_zero_test_csv_access_and_no_training_in_app_code() -> None:
     app_py_files = list((REPO_ROOT / "app").rglob("*.py")) + [
         REPO_ROOT / "src" / "cardekho" / "app_data.py",
         REPO_ROOT / "src" / "cardekho" / "app_validation.py",
+        REPO_ROOT / "src" / "cardekho" / "currency.py",
     ]
     for py_file in app_py_files:
         text = py_file.read_text(encoding="utf-8")
@@ -324,31 +530,51 @@ def test_zero_test_csv_access_and_no_training_in_app_code() -> None:
                 )
 
 
-def test_streamlit_apptest_navigation_and_live_predictor() -> None:
-    """Exercise the live Streamlit app via AppTest across chapters, invalid inputs, and reset."""
+def test_streamlit_apptest_navigation_and_eur_live_predictor() -> None:
+    """Exercise all chapters via AppTest, verifying EUR displays, disclosures, and predictor."""
     app_path = str(REPO_ROOT / "app" / "Home.py")
     at = AppTest.from_file(app_path, default_timeout=30)
     at.run()
     assert not at.exception
+    landing_text = _collect_rendered_ui_text(at)
+    assert "\u20b9" not in landing_text
+    assert "€898.12" in landing_text
+    assert "100.427" in landing_text
+    assert "4 December 2026" in landing_text
 
     # Click Start Presentation CTA on Landing -> Chapter 01
     at.button(key="_hero_start_pres").click().run()
     assert not at.exception
     assert at.session_state[NAV_INDEX_KEY] == 1
 
-    # Walk linearly forward through all chapters 01..11 via Presentation Next buttons
+    # Walk linearly forward through all chapters 01..11 checking zero exceptions and zero ₹
     for idx in range(1, MAX_CHAPTER_INDEX):
+        chapter_text = _collect_rendered_ui_text(at)
+        assert "\u20b9" not in chapter_text, f"Unexpected '₹' found on Chapter {idx}"
+        assert "100.427" in chapter_text, f"Missing ECB disclosure on Chapter {idx}"
         at.button(key=f"_bottom_next_{idx}").click().run()
         assert not at.exception, f"Exception advancing to Chapter {idx + 1}: {at.exception}"
         assert at.session_state[NAV_INDEX_KEY] == idx + 1
 
-    # Jump to Chapter 10 Live Predictor via sidebar Explore/button and verify valid prediction
+    ch11_text = _collect_rendered_ui_text(at)
+    assert "\u20b9" not in ch11_text
+    assert "€898.12" in ch11_text
+
+    # Jump to Chapter 10 Live Predictor and verify EUR prediction + asking-price check
     at.button(key="_nav_btn_10").click().run()
     assert not at.exception
     assert at.session_state[NAV_INDEX_KEY] == 10
+    at.checkbox(key="pred_use_asking").check().run()
     at.button(key="_run_predict_btn").click().run()
     assert not at.exception
-    assert at.session_state["pred_last_result"] is not None
+    result = at.session_state["pred_last_result"]
+    assert isinstance(result, PredictionResult)
+    assert result.formatted_price_eur.startswith("€")
+    assert result.asking_price_eur == pytest.approx(float(DEFAULT_ASKING_PRICE_EUR))
+    pred_ui_text = _collect_rendered_ui_text(at)
+    assert "\u20b9" not in pred_ui_text
+    assert result.formatted_price_eur in pred_ui_text
+    assert "EUR" in pred_ui_text
 
     # Inject invalid negative age -> Predict button must disable and show error
     at.number_input(key="pred_vehicle_age").set_value(-1).run()
@@ -359,6 +585,7 @@ def test_streamlit_apptest_navigation_and_live_predictor() -> None:
     at.button(key="_reset_pred_btn").click().run()
     assert not at.exception
     assert at.session_state["pred_vehicle_age"] >= 0
+    assert at.session_state["pred_asking_price"] == DEFAULT_ASKING_PRICE_EUR
     assert at.session_state["pred_last_result"] is None
 
 
@@ -421,6 +648,7 @@ def test_streamlit_apptest_typical_profile_presets_and_reset() -> None:
     assert at.session_state["pred_brand"] == default_preset["brand"]
     assert at.session_state["pred_model"] == default_preset["model"]
     assert at.session_state["pred_vehicle_age"] == default_preset["vehicle_age"]
+    assert at.session_state["pred_asking_price"] == DEFAULT_ASKING_PRICE_EUR
     assert at.session_state["pred_use_asking"] is False
     assert at.session_state["pred_last_result"] is None
 

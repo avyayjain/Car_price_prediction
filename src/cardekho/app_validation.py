@@ -1,4 +1,4 @@
-"""Input validation, INR formatting, and inference wrappers for the Phase 09 Streamlit app."""
+"""Input validation, EUR formatting, and inference wrappers for the Phase 09 Streamlit app."""
 
 from __future__ import annotations
 
@@ -11,6 +11,15 @@ import numpy as np
 import pandas as pd
 
 from cardekho.cleaning_rules import DOMAIN_FEATURE_COLUMNS
+from cardekho.currency import (
+    CURRENCY_CONFIG,
+    convert_eur_to_inr,
+    convert_inr_to_eur,
+    format_eur,
+    format_eur_compact,
+    format_inr_as_eur,
+    format_inr_as_eur_compact,
+)
 
 APPROVED_PREDICTOR_COLUMNS: tuple[str, ...] = DOMAIN_FEATURE_COLUMNS
 
@@ -65,82 +74,25 @@ class ValidationResult:
 
 @dataclass(frozen=True)
 class PredictionResult:
-    """Verified single-vehicle prediction response produced by the frozen model."""
+    """Verified single-vehicle prediction response produced by the frozen model.
+
+    Internal model predictions and asking-price deviation checks remain in INR, while
+    ``predicted_price_eur``, ``formatted_price_eur``, ``formatted_compact_eur``, and
+    ``asking_price_eur`` expose single-step ECB EUR presentation values.
+    """
 
     predicted_price_inr: float
-    formatted_price_inr: str
-    formatted_compact_inr: str
+    predicted_price_eur: float
+    formatted_price_eur: str
+    formatted_compact_eur: str
     input_summary: dict[str, Any]
     warnings: tuple[str, ...] = field(default_factory=tuple)
     age_band_context: dict[str, Any] | None = None
     asking_price_inr: float | None = None
+    asking_price_eur: float | None = None
     pct_deviation: float | None = None
     pricing_signal_label: str | None = None
-
-
-def _format_indian_integer_grouping(digits: str) -> str:
-    """Apply Indian numbering grouping (last 3 digits, then groups of 2)."""
-    if len(digits) <= 3:
-        return digits
-    head = digits[:-3]
-    tail = digits[-3:]
-    groups: list[str] = []
-    while len(head) > 2:
-        groups.append(head[-2:])
-        head = head[:-2]
-    if head:
-        groups.append(head)
-    groups.reverse()
-    return f"{','.join(groups)},{tail}"
-
-
-def format_inr(
-    amount: float | int,
-    *,
-    decimals: int = 2,
-    include_symbol: bool = True,
-) -> str:
-    """Format a finite numeric INR amount using Indian numbering commas (e.g. ``₹12,34,567.89``)."""
-    if isinstance(amount, bool):
-        raise ValueError("Boolean value cannot be formatted as INR.")
-    value = float(amount)
-    if not math.isfinite(value):
-        raise ValueError(f"Cannot format non-finite INR amount: {amount!r}")
-    if decimals < 0:
-        raise ValueError(f"decimals must be >= 0, got {decimals}")
-
-    sign = "-" if value < 0 else ""
-    abs_val = abs(value)
-    if decimals == 0:
-        rounded_int = int(round(abs_val))
-        grouped = _format_indian_integer_grouping(str(rounded_int))
-        formatted_num = grouped
-    else:
-        fixed = f"{abs_val:.{decimals}f}"
-        int_part, frac_part = fixed.split(".")
-        grouped = _format_indian_integer_grouping(int_part)
-        formatted_num = f"{grouped}.{frac_part}"
-
-    prefix = "\u20b9" if include_symbol else ""
-    return f"{sign}{prefix}{formatted_num}"
-
-
-def format_inr_compact(amount: float | int, *, include_symbol: bool = True) -> str:
-    """Format INR magnitude compactly using Lakhs (L) and Crores (Cr)."""
-    if isinstance(amount, bool):
-        raise ValueError("Boolean value cannot be formatted as INR.")
-    value = float(amount)
-    if not math.isfinite(value):
-        raise ValueError(f"Cannot format non-finite INR amount: {amount!r}")
-
-    sign = "-" if value < 0 else ""
-    abs_val = abs(value)
-    prefix = "\u20b9" if include_symbol else ""
-    if abs_val >= 10_000_000:
-        return f"{sign}{prefix}{abs_val / 10_000_000:.2f} Cr"
-    if abs_val >= 100_000:
-        return f"{sign}{prefix}{abs_val / 100_000:.2f} L"
-    return format_inr(value, decimals=0, include_symbol=include_symbol)
+    exchange_rate_inr_per_eur: float = CURRENCY_CONFIG.inr_per_eur
 
 
 def get_models_for_brand(
@@ -181,12 +133,18 @@ def resolve_brand_model_selection(
 
 
 def get_age_band_context(vehicle_age: int | float) -> dict[str, Any]:
-    """Return documented Phase 07/08 reference error context for the given vehicle age."""
+    """Return documented Phase 07/08 reference error context with EUR boundary conversion."""
     age_val = float(vehicle_age)
+    selected = AGE_BAND_MDAPE_REFERENCE[-1]
     for band in AGE_BAND_MDAPE_REFERENCE:
         if band["min_age"] <= age_val <= band["max_age"]:
-            return dict(band)
-    return dict(AGE_BAND_MDAPE_REFERENCE[-1])
+            selected = band
+            break
+    ctx = dict(selected)
+    test_mae_eur = convert_inr_to_eur(float(ctx["test_mae_inr"]))
+    ctx["test_mae_eur"] = test_mae_eur
+    ctx["formatted_test_mae_eur"] = format_eur(test_mae_eur, decimals=2)
+    return ctx
 
 
 def _parse_finite_float(raw_value: Any, field_name: str) -> float:
@@ -413,9 +371,9 @@ def compute_asking_price_signal(
     ask = float(asking_price_inr)
     pred = float(predicted_price_inr)
     if not math.isfinite(ask) or ask <= 0:
-        raise ValueError(f"Asking price must be finite and positive INR, got {asking_price_inr!r}.")
+        raise ValueError(f"Asking price must be finite and positive, got {asking_price_inr!r}.")
     if not math.isfinite(pred) or pred <= 0:
-        raise ValueError(f"Predicted price must be finite and positive INR, got {pred!r}.")
+        raise ValueError(f"Predicted price must be finite and positive, got {pred!r}.")
 
     pct_dev = ((ask - pred) / pred) * 100.0
     if pct_dev < -15.0:
@@ -433,8 +391,9 @@ def predict_vehicle_price(
     *,
     warnings: Sequence[str] = (),
     asking_price_inr: float | None = None,
+    asking_price_eur: float | None = None,
 ) -> PredictionResult:
-    """Invoke ``model.predict`` on a validated single-row 11-column DataFrame cleanly."""
+    """Invoke ``model.predict`` internally in INR and convert outputs once to EUR for display."""
     if not isinstance(input_df, pd.DataFrame):
         raise TypeError(f"Expected pandas DataFrame for prediction, got {type(input_df).__name__}.")
     if len(input_df) != 1:
@@ -444,32 +403,69 @@ def predict_vehicle_price(
             "Input DataFrame columns do not match the 11 approved predictors: "
             f"{list(input_df.columns)} != {list(APPROVED_PREDICTOR_COLUMNS)}"
         )
+    if asking_price_inr is not None and asking_price_eur is not None:
+        raise ValueError("Provide either asking_price_inr or asking_price_eur, not both.")
 
     raw_preds = np.asarray(model.predict(input_df), dtype=np.float64)
     if raw_preds.shape != (1,):
         raise ValueError(f"Expected 1 scalar prediction, got shape {raw_preds.shape}.")
-    pred_price = float(raw_preds[0])
-    if not math.isfinite(pred_price):
-        raise ValueError(f"Model produced non-finite prediction: {pred_price!r}.")
-    if pred_price <= 0.0:
-        raise ValueError(f"Model produced non-positive prediction: {pred_price!r} INR.")
+    pred_price_inr = float(raw_preds[0])
+    if not math.isfinite(pred_price_inr):
+        raise ValueError(f"Model produced non-finite prediction: {pred_price_inr!r}.")
+    if pred_price_inr <= 0.0:
+        raise ValueError(f"Model produced non-positive prediction: {pred_price_inr!r} INR.")
 
     row_dict = {col: input_df.iloc[0][col] for col in APPROVED_PREDICTOR_COLUMNS}
-    # Normalize numpy scalar types for clean serialization / UI summaries
     for int_col in ("vehicle_age", "km_driven", "engine", "seats"):
         row_dict[int_col] = int(row_dict[int_col])
     for float_col in ("mileage", "max_power"):
         row_dict[float_col] = float(row_dict[float_col])
 
-    pct_dev, signal_label = compute_asking_price_signal(pred_price, asking_price_inr)
+    resolved_asking_inr: float | None = None
+    resolved_asking_eur: float | None = None
+    if asking_price_eur is not None:
+        resolved_asking_eur = float(asking_price_eur)
+        resolved_asking_inr = convert_eur_to_inr(resolved_asking_eur)
+    elif asking_price_inr is not None:
+        resolved_asking_inr = float(asking_price_inr)
+        resolved_asking_eur = convert_inr_to_eur(resolved_asking_inr)
+
+    pct_dev, signal_label = compute_asking_price_signal(pred_price_inr, resolved_asking_inr)
+    pred_price_eur = convert_inr_to_eur(pred_price_inr)
+
     return PredictionResult(
-        predicted_price_inr=pred_price,
-        formatted_price_inr=format_inr(pred_price, decimals=0),
-        formatted_compact_inr=format_inr_compact(pred_price),
+        predicted_price_inr=pred_price_inr,
+        predicted_price_eur=pred_price_eur,
+        formatted_price_eur=format_eur(pred_price_eur, decimals=0),
+        formatted_compact_eur=format_eur_compact(pred_price_eur),
         input_summary=row_dict,
         warnings=tuple(warnings),
         age_band_context=get_age_band_context(row_dict["vehicle_age"]),
-        asking_price_inr=float(asking_price_inr) if asking_price_inr is not None else None,
+        asking_price_inr=resolved_asking_inr,
+        asking_price_eur=resolved_asking_eur,
         pct_deviation=pct_dev,
         pricing_signal_label=signal_label,
+        exchange_rate_inr_per_eur=CURRENCY_CONFIG.inr_per_eur,
     )
+
+
+__all__ = [
+    "AGE_BAND_MDAPE_REFERENCE",
+    "APPROVED_PREDICTOR_COLUMNS",
+    "CURRENCY_CONFIG",
+    "PredictionResult",
+    "VALID_SEAT_COUNTS",
+    "ValidationResult",
+    "compute_asking_price_signal",
+    "convert_eur_to_inr",
+    "convert_inr_to_eur",
+    "format_eur",
+    "format_eur_compact",
+    "format_inr_as_eur",
+    "format_inr_as_eur_compact",
+    "get_age_band_context",
+    "get_models_for_brand",
+    "predict_vehicle_price",
+    "resolve_brand_model_selection",
+    "validate_vehicle_inputs",
+]

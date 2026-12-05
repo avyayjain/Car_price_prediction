@@ -1,8 +1,9 @@
-"""Stateful Live Price Prediction form, dependent Brand-Model controls, and result panel."""
+"""Stateful Live Price Prediction form, dependent Brand-Model controls, and EUR result panel."""
 
 from __future__ import annotations
 
 import html
+import json
 from collections.abc import Mapping, MutableMapping
 from typing import Any
 
@@ -17,12 +18,15 @@ from app.components.charts import (
 from app.components.metric_cards import render_caution
 from cardekho.app_validation import (
     PredictionResult,
-    format_inr,
+    format_eur,
     get_models_for_brand,
     predict_vehicle_price,
     resolve_brand_model_selection,
     validate_vehicle_inputs,
 )
+from cardekho.currency import CURRENCY_CONFIG, EXCHANGE_RATE_DISCLOSURE, INDIAN_MARKET_ORIGIN_NOTE
+
+DEFAULT_ASKING_PRICE_EUR = 5000
 
 PRED_STATE_KEYS = (
     "pred_brand",
@@ -85,7 +89,7 @@ def init_prediction_state(
         "pred_engine": int(defaults["engine"]),
         "pred_max_power": float(defaults["max_power"]),
         "pred_seats": int(defaults["seats"]),
-        "pred_asking_price": 500000,
+        "pred_asking_price": DEFAULT_ASKING_PRICE_EUR,
         "pred_use_asking": False,
         "pred_last_result": None,
     }
@@ -139,7 +143,7 @@ def reset_prediction_state(
     """Restore all prediction inputs and cleared output back to clean initial defaults."""
     defaults = _get_default_inputs(reference_schema)
     apply_inputs_to_state(state, defaults)
-    state["pred_asking_price"] = 500000
+    state["pred_asking_price"] = DEFAULT_ASKING_PRICE_EUR
     state["pred_use_asking"] = False
     state["pred_last_result"] = None
 
@@ -164,23 +168,53 @@ def _handle_reset_inputs(reference_schema: Mapping[str, Any]) -> None:
     reset_prediction_state(st.session_state, reference_schema)
 
 
+def build_prediction_download_payload(result: PredictionResult) -> str:
+    """Serialize a EUR valuation summary JSON payload with ECB exchange-rate metadata."""
+    payload: dict[str, Any] = {
+        "model_experiment_id": "P07-TUNED-XGB-T012",
+        "display_currency": CURRENCY_CONFIG.display_currency,
+        "predicted_selling_price_eur": round(result.predicted_price_eur, 2),
+        "formatted_price_eur": result.formatted_price_eur,
+        "asking_price_eur": (
+            round(result.asking_price_eur, 2) if result.asking_price_eur is not None else None
+        ),
+        "pct_deviation": (
+            round(result.pct_deviation, 2) if result.pct_deviation is not None else None
+        ),
+        "pricing_signal_label": result.pricing_signal_label,
+        "vehicle_inputs": result.input_summary,
+        "exchange_rate": {
+            "base_currency": CURRENCY_CONFIG.base_currency,
+            "display_currency": CURRENCY_CONFIG.display_currency,
+            "inr_per_eur": CURRENCY_CONFIG.inr_per_eur,
+            "source": CURRENCY_CONFIG.source,
+            "effective_date": CURRENCY_CONFIG.effective_date,
+        },
+        "market_origin_note": INDIAN_MARKET_ORIGIN_NOTE,
+    }
+    return json.dumps(payload, indent=2)
+
+
 def _render_prediction_output(result: PredictionResult) -> None:
-    """Render formatted INR valuation result panel, cohort context, and disclaimers."""
+    """Render formatted EUR valuation result panel, cohort context, and disclaimers."""
     st.markdown(
         "<div class='prediction-result-panel'>"
-        "<div class='chapter-eyebrow'>Model-Estimated Valuation (P07-TUNED-XGB-T012)</div>"
-        f"<div class='prediction-price'>{html.escape(result.formatted_price_inr)} "
+        "<div class='chapter-eyebrow'>"
+        "Model-Estimated Valuation (P07-TUNED-XGB-T012 · EUR Display)"
+        "</div>"
+        f"<div class='prediction-price'>{html.escape(result.formatted_price_eur)} "
         f"<span style='font-size:1.15rem; font-weight:600; color:#475569;'>"
-        f"({html.escape(result.formatted_compact_inr)})</span></div>"
+        f"({html.escape(result.formatted_compact_eur)})</span></div>"
         "<div style='color:#334155; font-size:0.93rem;'>"
-        "Point estimate produced directly by the frozen <code>XGBRegressor</code> pipeline "
-        "(<code>log1p</code> / <code>expm1</code>) from the 11 approved predictors. "
+        "Point estimate produced internally by the frozen <code>XGBRegressor</code> pipeline "
+        "(<code>log1p</code> / <code>expm1</code>) from the 11 approved predictors and converted "
+        f"to EUR at the display boundary ({html.escape(CURRENCY_CONFIG.rate_label)}). "
         "This is a statistical estimate, not a guaranteed transaction or dealer quote."
         "</div></div>",
         unsafe_allow_html=True,
     )
 
-    if result.asking_price_inr is not None and result.pct_deviation is not None:
+    if result.asking_price_eur is not None and result.pct_deviation is not None:
         sig = str(result.pricing_signal_label)
         sig_desc = {
             "below_reference": (
@@ -195,7 +229,7 @@ def _render_prediction_output(result: PredictionResult) -> None:
             ),
         }.get(sig, sig)
         st.info(
-            f"**Asking Price Comparison (`{format_inr(result.asking_price_inr, decimals=0)}`):** "
+            f"**Asking Price Comparison (`{format_eur(result.asking_price_eur, decimals=0)}`):** "
             f"Deviation = `{result.pct_deviation:+.2f}%` · Signal: **`{sig}`** — {sig_desc}."
         )
 
@@ -211,7 +245,7 @@ def _render_prediction_output(result: PredictionResult) -> None:
         st.markdown("#### Reference Cohort Error & Top Drivers")
         if result.age_band_context:
             ctx = result.age_band_context
-            cohort_mae = format_inr(ctx["test_mae_inr"], decimals=0)
+            cohort_mae = str(ctx["formatted_test_mae_eur"])
             st.markdown(
                 f"- **Relevant Age Cohort (`{ctx['age_band']}`):** Historical Test MdAPE was "
                 f"**{ctx['test_mdape_pct']:.2f}%** (Test MAE **{cohort_mae}**); "
@@ -225,17 +259,25 @@ def _render_prediction_output(result: PredictionResult) -> None:
             "`km_driven` (`0.047`), and `transmission_type` (`0.045`)."
         )
 
+    st.download_button(
+        label="Download Valuation Summary (JSON · EUR)",
+        data=build_prediction_download_payload(result),
+        file_name="cardekho_valuation_eur.json",
+        mime="application/json",
+        key="_download_pred_json",
+    )
+
     render_caution(
-        "Important Valuation Disclaimer",
-        "The CarDekho dataset does not include physical body/interior condition, accident or "
-        "insurance history, service maintenance records, city/state registration location, "
-        "trim-level optional equipment, or verified offline transaction prices. Treat this output "
-        "strictly as a specification-based analytical reference.",
+        "Important Valuation & Market-Origin Disclaimer",
+        f"{EXCHANGE_RATE_DISCLOSURE} {INDIAN_MARKET_ORIGIN_NOTE} Additionally, the CarDekho "
+        "dataset does not include physical body/interior condition, accident or insurance history, "
+        "service maintenance records, city/state registration location, trim-level optional "
+        "equipment, or verified offline transaction prices.",
     )
 
 
 def render_live_prediction_section() -> None:
-    """Render the complete interactive Chapter 10 prediction form and output view."""
+    """Render the complete interactive Chapter 10 prediction form and EUR output view."""
     try:
         schema = cached_reference_schema()
     except Exception as exc:  # noqa: BLE001
@@ -260,6 +302,8 @@ def render_live_prediction_section() -> None:
     bounds = schema["numeric_bounds"]
     cat_opts = schema["categorical_options"]
     brands: list[str] = list(schema["brands"])
+
+    st.caption(f"{EXCHANGE_RATE_DISCLOSURE} {INDIAN_MARKET_ORIGIN_NOTE}")
 
     # Quick Presets & Reset bar (callbacks update widget-backed state before widgets run)
     st.markdown("#### Quick Presets & Controls")
@@ -404,14 +448,14 @@ def render_live_prediction_section() -> None:
             "Compare with a seller's asking price (optional)",
             key="pred_use_asking",
         )
-        asking_val: float | None = None
+        asking_val_eur: float | None = None
         if use_asking:
-            asking_val = float(
+            asking_val_eur = float(
                 st.number_input(
-                    "Seller Asking Price (INR)",
-                    min_value=10_000,
-                    max_value=100_000_000,
-                    step=10_000,
+                    "Seller Asking Price (EUR)",
+                    min_value=100,
+                    max_value=1_000_000,
+                    step=100,
                     key="pred_asking_price",
                 )
             )
@@ -440,7 +484,7 @@ def render_live_prediction_section() -> None:
             st.warning(warn)
 
     predict_clicked = st.button(
-        "Estimate Selling Price (INR)",
+        "Estimate Selling Price (EUR)",
         type="primary",
         disabled=not validation.is_valid,
         use_container_width=True,
@@ -454,7 +498,7 @@ def render_live_prediction_section() -> None:
                 model,
                 validation.cleaned_df,
                 warnings=validation.warnings,
-                asking_price_inr=asking_val,
+                asking_price_eur=asking_val_eur,
             )
             st.session_state["pred_last_result"] = result
         except Exception as exc:  # noqa: BLE001

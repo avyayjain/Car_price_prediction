@@ -14,6 +14,7 @@ from app.components.metric_cards import (
 )
 from app.components.navigation import get_chapter_meta
 from app.components.presentation_header import render_chapter_header
+from cardekho.currency import format_inr_as_eur, format_inr_as_eur_compact
 
 
 def render() -> None:
@@ -60,36 +61,37 @@ def render() -> None:
         )
 
     with c2:
-        st.markdown("### Partition Price Balance (`split_report.md`)")
+        st.markdown("### Partition Price Balance (`split_report.md` · EUR)")
         split_summary = pd.DataFrame(
             [
                 {
                     "Partition": "train (70%)",
                     "Rows": "10,670",
-                    "Median (INR)": "₹5,59,500",
-                    "Mean (INR)": "₹7,74,594",
-                    "Max (INR)": "₹2,42,00,000",
+                    "Median (EUR)": format_inr_as_eur(559_500, decimals=0),
+                    "Mean (EUR)": format_inr_as_eur(774_594, decimals=0),
+                    "Max (EUR)": format_inr_as_eur(24_200_000, decimals=0),
                 },
                 {
                     "Partition": "validation (15%)",
                     "Rows": "2,287",
-                    "Median (INR)": "₹5,58,000",
-                    "Mean (INR)": "₹7,82,107",
-                    "Max (INR)": "₹3,95,00,000",
+                    "Median (EUR)": format_inr_as_eur(558_000, decimals=0),
+                    "Mean (EUR)": format_inr_as_eur(782_107, decimals=0),
+                    "Max (EUR)": format_inr_as_eur(39_500_000, decimals=0),
                 },
                 {
                     "Partition": "test (15%)",
                     "Rows": "2,287",
-                    "Median (INR)": "₹5,56,000",
-                    "Mean (INR)": "₹7,67,798",
-                    "Max (INR)": "₹92,00,000",
+                    "Median (EUR)": format_inr_as_eur(556_000, decimals=0),
+                    "Mean (EUR)": format_inr_as_eur(767_798, decimals=0),
+                    "Max (EUR)": format_inr_as_eur(9_200_000, decimals=0),
                 },
             ]
         )
         st.dataframe(split_summary, use_container_width=True, hide_index=True)
         st.caption(
-            "Note: Upper-tail validation skewness (18.92) includes the single ₹3.95 Cr Ferrari GTC4Lusso "
-            "listing, explaining why RMSE is higher on validation than test (explored in Chapter 07)."
+            f"Note: Upper-tail validation skewness (18.92) includes the single "
+            f"{format_inr_as_eur_compact(39_500_000)} Ferrari GTC4Lusso listing, explaining why RMSE "
+            "is higher on validation than test (explored in Chapter 07)."
         )
 
     st.markdown("### Concrete Example: How Data Leakage Happens & How We Prevented It")
@@ -115,11 +117,12 @@ def render() -> None:
         "Test Set Governance in This Application",
         "All tables, charts, and schema bounds shown in this application originate from documented "
         "approved reports or non-test splits (`train.csv` + `validation.csv`). `test.csv` is never "
-        "opened or scored here.",
+        "opened or analysed here.",
     )
 
     render_takeaway(
-        "Ten-bin price-quantile stratification balanced target medians (~₹5.56L–₹5.60L) across all "
-        "three partitions while fold-isolated Pipelines ensured zero information crossed split boundaries.",
+        f"Ten-bin price-quantile stratification balanced target medians "
+        f"(~{format_inr_as_eur(556_000, decimals=0)}–{format_inr_as_eur(559_500, decimals=0)}) across "
+        "all three partitions while fold-isolated Pipelines ensured zero information crossed split boundaries.",
         source_ref="Phase 04 · reports/split_report.md & src/cardekho/splitting.py",
     )

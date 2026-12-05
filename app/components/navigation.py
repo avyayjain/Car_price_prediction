@@ -48,7 +48,7 @@ CHAPTERS: tuple[ChapterMeta, ...] = (
         title="Understanding the CarDekho Dataset",
         phase_ref="Phase 01-02 · Schema & Exploratory Analysis",
         summary=(
-            "15,411 listings, 14 raw columns, skewed INR pricing, and seven audited "
+            "15,411 listings, 14 raw columns, skewed pricing (displayed in EUR), and seven audited "
             "data-quality issues."
         ),
     ),

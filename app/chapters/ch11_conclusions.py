@@ -12,6 +12,12 @@ from app.components.metric_cards import (
 )
 from app.components.navigation import get_chapter_meta, open_predictor
 from app.components.presentation_header import render_chapter_header
+from cardekho.currency import (
+    EXCHANGE_RATE_DISCLOSURE,
+    INDIAN_MARKET_ORIGIN_NOTE,
+    format_inr_as_eur,
+    format_inr_as_eur_compact,
+)
 
 
 def render() -> None:
@@ -22,6 +28,10 @@ def render() -> None:
         "and high-impact data extensions for future production iterations.",
     )
 
+    c0_eur = format_inr_as_eur_compact(500_000)
+    c2_eur = format_inr_as_eur_compact(950_000)
+    c1_eur = format_inr_as_eur_compact(1_750_000)
+
     render_metric_strip(
         [
             MetricCardSpec(
@@ -30,7 +40,12 @@ def render() -> None:
                 "Test",
                 "XGBoost + config_a_baseline + log1p",
             ),
-            MetricCardSpec("Single-Use Test MAE", "₹90,195.75", "Test", "9.54% MdAPE · R² 0.9493"),
+            MetricCardSpec(
+                "Single-Use Test MAE",
+                format_inr_as_eur(90_195.75, decimals=2),
+                "Test",
+                "9.54% MdAPE · R² 0.9493",
+            ),
             MetricCardSpec(
                 "Top Feature Trio",
                 "Power · Age · Engine",
@@ -41,7 +56,7 @@ def render() -> None:
                 "Market Clusters",
                 "3 Segments",
                 "Non-Test",
-                "₹5.0L · ₹9.5L · ₹17.5L post-hoc medians",
+                f"{c0_eur} · {c2_eur} · {c1_eur} post-hoc medians",
             ),
         ]
     )
@@ -55,7 +70,7 @@ def render() -> None:
             """
             - **Target Transformation (`log1p`):** Compressing the right-skewed `selling_price`
               distribution stabilized error across mass-market vehicles and guaranteed strictly
-              positive INR forecasts (`0` negative predictions across CV, Validation, and Test).
+              positive forecasts (`0` negative predictions across CV, Validation, and Test).
             - **Simplicity Over Redundant Complexity:** Baseline `config_a_baseline` (11 raw predictors
               + OHE = 167 features) outperformed engineered ratios, aggressive variance filtering, and
               numeric PCA for gradient-boosted trees.
@@ -72,21 +87,22 @@ def render() -> None:
         st.markdown(
             """
             - **Buyer & Seller Price Screening:** Compare dealer or private asking quotes against
-              specification-based model estimates and the empirical `±15%` reference band before
+              specification-based EUR model estimates and the empirical `±15%` reference band before
               negotiating.
             - **Inventory Desk Triage:** Route incoming used-car listings automatically into
               *Budget Manual Petrol*, *Mainstream Diesel Utility*, or *Premium Luxury Automatic*
               procurement workflows using the Phase 08 `K=3` spec taxonomy.
-            - **Risk-Aware Valuation Review:** Pair age-cohort MdAPE benchmarks (`~9.1%` for `0–3`
-              yr cars vs. `~16.6%` for `10+` yr cars) with physical inspection checklists before
+            - **Risk-Aware Valuation Review:** Pair age-cohort MdAPE benchmarks (`6.97%` for `0–2`
+              yr cars vs. `16.47%` for `11+` yr cars) with physical inspection checklists before
               underwriting or bidding on older vehicles.
             """
         )
 
-    st.markdown("### Explicit Data & Methodological Limitations")
+    st.markdown("### Explicit Currency, Data & Methodological Limitations")
     render_caution(
-        "Mandatory Scope & Interpretive Boundaries",
-        "All stakeholders must recognize eight concrete limitations present in this dataset and model:",
+        "Mandatory Scope, Currency & Interpretive Boundaries",
+        f"{EXCHANGE_RATE_DISCLOSURE} {INDIAN_MARKET_ORIGIN_NOTE} All stakeholders must also "
+        "recognize eight concrete limitations present in this dataset and model:",
     )
     lim_col1, lim_col2 = st.columns(2)
     with lim_col1:
@@ -124,8 +140,8 @@ def render() -> None:
         st.rerun()
 
     render_takeaway(
-        "Combining strict split governance, interpretable non-linear gradient boosting, and candid "
-        "limitation reporting produces a credible decision-support tool ready for academic defense, "
-        "technical review, and disciplined buyer/dealer exploration.",
+        "Combining strict split governance, interpretable non-linear gradient boosting, transparent "
+        "ECB EUR presentation conversion, and candid limitation reporting produces a credible "
+        "decision-support tool ready for academic defense, technical review, and disciplined buyer/dealer exploration.",
         source_ref="Phases 00–09 · docs/PROJECT_STATUS.md & reports/phase08_business_intelligence_report.md",
     )

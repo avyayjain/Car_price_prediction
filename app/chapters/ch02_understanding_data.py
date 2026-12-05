@@ -6,13 +6,17 @@ import pandas as pd
 import streamlit as st
 
 from app.components.charts import (
+    build_bivariate_categorical_price_chart,
     build_brand_distribution_chart,
+    build_dq_highlights_chart,
+    build_price_distribution_chart,
     cached_report_csv,
     render_approved_figure,
 )
 from app.components.metric_cards import MetricCardSpec, render_metric_strip, render_takeaway
 from app.components.navigation import get_chapter_meta
 from app.components.presentation_header import render_chapter_header
+from cardekho.currency import convert_inr_to_eur, format_inr_as_eur
 
 
 def render() -> None:
@@ -20,7 +24,7 @@ def render() -> None:
     render_chapter_header(
         get_chapter_meta(2),
         "Inspecting the raw Kaggle CarDekho dataset before any cleaning or splitting: schema, "
-        "skewed target distribution, high-cardinality brands, and seven audited anomalies.",
+        "skewed target distribution (converted to EUR), high-cardinality brands, and seven audited anomalies.",
     )
 
     render_metric_strip(
@@ -33,7 +37,10 @@ def render() -> None:
                 "Initial Missing Cells", "0", "Dataset", "100% populated prior to cleaning"
             ),
             MetricCardSpec(
-                "Median Target Price", "₹5,56,000", "Dataset", "Mean ₹7,74,971 · Skew +10.05"
+                "Median Target Price",
+                format_inr_as_eur(556_000, decimals=0),
+                "Dataset",
+                f"Mean {format_inr_as_eur(774_971.12, decimals=0)} · Skew +10.05",
             ),
         ]
     )
@@ -45,7 +52,9 @@ def render() -> None:
     )
 
     with tab_schema:
-        st.markdown("#### Numeric Variable Profiles (`eda_univariate_numerical_summary.csv`)")
+        st.markdown(
+            "#### Numeric Variable Profiles (`eda_univariate_numerical_summary.csv` · Price in EUR)"
+        )
         try:
             num_df = cached_report_csv("tables/eda_univariate_numerical_summary.csv")
             display_cols = [
@@ -60,7 +69,14 @@ def render() -> None:
                 "max",
                 "skewness",
             ]
-            st.dataframe(num_df[display_cols], use_container_width=True, hide_index=True)
+            table_df = num_df[display_cols].copy()
+            price_mask = table_df["column"] == "selling_price"
+            for stat_col in ("min", "median", "mean", "p99", "max"):
+                table_df.loc[price_mask, stat_col] = table_df.loc[price_mask, stat_col].map(
+                    lambda v: round(convert_inr_to_eur(float(v)), 2)
+                )
+            table_df.loc[price_mask, "column"] = "selling_price (EUR)"
+            st.dataframe(table_df, use_container_width=True, hide_index=True)
         except Exception as exc:  # noqa: BLE001
             st.warning(f"Numeric summary unavailable: {exc}")
 
@@ -102,30 +118,40 @@ def render() -> None:
         st.dataframe(cat_desc, use_container_width=True, hide_index=True)
 
     with tab_dist:
+        try:
+            signals_df = cached_report_csv("market_pricing_signals.csv")
+            st.plotly_chart(build_price_distribution_chart(signals_df), use_container_width=True)
+            st.caption(
+                f"Phase 02 raw dataset (n = 15,411) median was {format_inr_as_eur(556_000, decimals=0)} "
+                "(skew +10.05; exploratory log1p compressed skew to +0.57). Histogram above displays "
+                "the 12,957 non-test listings converted to EUR."
+            )
+        except Exception as exc:  # noqa: BLE001
+            st.warning(f"EUR price distribution chart unavailable: {exc}")
+
         col_a, col_b = st.columns(2)
         with col_a:
-            render_approved_figure(
-                "eda_selling_price_distribution.png",
-                caption="Phase 02: Raw selling_price exhibits +10.05 skewness; exploratory log1p compresses skew to +0.57.",
-            )
-        with col_b:
             try:
                 brand_df = cached_report_csv("tables/eda_categorical_summary_brand.csv")
                 st.plotly_chart(build_brand_distribution_chart(brand_df), use_container_width=True)
             except Exception as exc:  # noqa: BLE001
                 st.warning(f"Brand chart unavailable: {exc}")
+        with col_b:
+            try:
+                fuel_df = cached_report_csv("tables/eda_bivariate_grouped_fuel_type.csv")
+                trans_df = cached_report_csv("tables/eda_bivariate_grouped_transmission_type.csv")
+                seller_df = cached_report_csv("tables/eda_bivariate_grouped_seller_type.csv")
+                st.plotly_chart(
+                    build_bivariate_categorical_price_chart(fuel_df, trans_df, seller_df),
+                    use_container_width=True,
+                )
+            except Exception as exc:  # noqa: BLE001
+                st.warning(f"Bivariate EUR chart unavailable: {exc}")
 
-        col_c, col_d = st.columns(2)
-        with col_c:
-            render_approved_figure(
-                "eda_univariate_categorical_low_card.png",
-                caption="Phase 02: Seller type, fuel type, and transmission distributions across 15,411 listings.",
-            )
-        with col_d:
-            render_approved_figure(
-                "eda_bivariate_numerical_vs_price.png",
-                caption="Phase 02: Bivariate associations — max_power (r=+0.75) and vehicle_age (rho=-0.48) lead.",
-            )
+        render_approved_figure(
+            "eda_univariate_categorical_low_card.png",
+            caption="Phase 02: Seller type, fuel type, and transmission distributions across 15,411 listings (counts & shares).",
+        )
 
     with tab_dq:
         st.markdown(
@@ -134,14 +160,11 @@ def render() -> None:
         )
         try:
             dq_df = cached_report_csv("tables/eda_data_quality_summary.csv")
+            odo_df = cached_report_csv("odometer_anomaly_audit.csv")
             st.dataframe(dq_df, use_container_width=True, hide_index=True)
+            st.plotly_chart(build_dq_highlights_chart(dq_df, odo_df), use_container_width=True)
         except Exception as exc:  # noqa: BLE001
-            st.warning(f"DQ register unavailable: {exc}")
-
-        render_approved_figure(
-            "eda_data_quality_highlights.png",
-            caption="Phase 02: Visual audit of seats==0, km_driven anomalies, Electric Camry hybrids, and duplicate candidates.",
-        )
+            st.warning(f"DQ register or odometer chart unavailable: {exc}")
 
     render_takeaway(
         "CarDekho listings are 100% populated prior to cleaning, yet raw skewness (+10.05 on "

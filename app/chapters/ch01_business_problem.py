@@ -8,20 +8,29 @@ import streamlit as st
 from app.components.metric_cards import MetricCardSpec, render_metric_strip, render_takeaway
 from app.components.navigation import get_chapter_meta
 from app.components.presentation_header import render_chapter_header
+from cardekho.currency import EXCHANGE_RATE_DISCLOSURE, format_inr_as_eur, format_inr_as_eur_compact
 
 
 def render() -> None:
     """Render Chapter 01."""
     render_chapter_header(
         get_chapter_meta(1),
-        "Framing why manual used-car valuation breaks down in India's multi-tier market, "
+        "Framing why manual used-car valuation breaks down in a multi-tier market, "
         "distinguishing predictive modeling from secondary market-intelligence analytics.",
     )
+
+    min_eur = format_inr_as_eur(40_000, decimals=0)
+    max_eur = format_inr_as_eur_compact(39_500_000)
+    q1_eur = format_inr_as_eur_compact(380_000)
+    q3_eur = format_inr_as_eur_compact(820_000)
 
     render_metric_strip(
         [
             MetricCardSpec(
-                "Observed Price Span", "₹40K – ₹3.95Cr", "Dataset", "987x range across segments"
+                "Observed Price Span",
+                f"{min_eur} – {max_eur}",
+                "Dataset",
+                "987x range across segments (EUR display)",
             ),
             MetricCardSpec(
                 "Core Objectives", "1 + 2", "Dataset", "1 Primary Prediction + 2 BI Goals"
@@ -37,9 +46,9 @@ def render() -> None:
     with c1:
         st.markdown("### Why Used-Car Prices Vary & Manual Valuation Fails")
         st.markdown(
-            """
+            f"""
             1. **Extreme Right-Skew & Segment Heterogeneity:** Mass-market hatchbacks cluster around
-               `₹3.8L–₹8.2L`, whereas diesel SUVs and European luxury cars push the tail to `₹3.95 Cr`.
+               `{q1_eur}–{q3_eur}`, whereas diesel SUVs and luxury imports push the tail to `{max_eur}`.
             2. **Non-Linear Depreciation & Usage Interaction:** A 3-year-old vehicle loses value faster
                in early ownership years than a 10-year-old car, while high odometer usage affects
                budget petrol hatchbacks differently from highway-oriented diesel SUVs.
@@ -56,17 +65,17 @@ def render() -> None:
                 {
                     "Stakeholder": "Private Buyers",
                     "Core Need": "Check whether an advertised asking price is realistic before inspection.",
-                    "Project Output": "Live price estimate + ±15% deviation signal",
+                    "Project Output": "Live EUR price estimate + ±15% deviation signal",
                 },
                 {
                     "Stakeholder": "Dealers & Marketplaces",
                     "Core Need": "Benchmark inventory acquisition and spot segment anomalies quickly.",
-                    "Project Output": "Spec-based K=3 clusters & brand/age profiles",
+                    "Project Output": "Spec-based K=3 clusters & brand/age EUR profiles",
                 },
                 {
                     "Stakeholder": "Data & Risk Reviewers",
                     "Core Need": "Auditable error transparency without leakage or causal overclaiming.",
-                    "Project Output": "Split lock, CV/Val/Test metrics, SHAP & caveats",
+                    "Project Output": "Split lock, CV/Val/Test EUR metrics, SHAP & caveats",
                 },
             ]
         )
@@ -76,16 +85,17 @@ def render() -> None:
     obj1, obj2 = st.columns(2)
     with obj1:
         st.info(
-            "**Primary Predictive Objective (`selling_price` in INR):**\n\n"
+            "**Primary Predictive Objective (`selling_price` -> Displayed in EUR):**\n\n"
             "Predict listed used-car selling prices accurately on unseen vehicles from 11 pre-listing "
             "predictors (`brand`, `model`, `vehicle_age`, `km_driven`, `seller_type`, `fuel_type`, "
-            "`transmission_type`, `mileage`, `engine`, `max_power`, `seats`) evaluated in INR."
+            "`transmission_type`, `mileage`, `engine`, `max_power`, `seats`). Internal predictions remain "
+            f"in the dataset's native INR scale and are converted to EUR for presentation ({EXCHANGE_RATE_DISCLOSURE})."
         )
     with obj2:
         st.success(
             "**Secondary Market-Intelligence Objectives (Non-Causal):**\n\n"
             "1. **Age & Brand Resale Analytics:** Quantify cross-sectional age-price patterns and "
-            "matched-spec brand comparisons.\n"
+            "matched-spec brand comparisons in EUR.\n"
             "2. **Pricing Intelligence:** Compare asking prices against out-of-sample model estimates "
             "using a transparent `±15%` reference band."
         )
@@ -96,7 +106,7 @@ def render() -> None:
             {
                 "ID": "RQ1 / H1",
                 "Focus": "Target Formulation",
-                "Question & Hypothesis": "Does modeling log1p(selling_price) outperform raw INR by reducing luxury outlier distortion?",
+                "Question & Hypothesis": "Does modeling log1p(selling_price) outperform raw linear pricing by reducing luxury outlier distortion?",
             },
             {
                 "ID": "RQ2 / H2",
@@ -128,8 +138,8 @@ def render() -> None:
     st.dataframe(rq_df, use_container_width=True, hide_index=True)
 
     render_takeaway(
-        "Separating the supervised INR price-prediction goal from the two secondary analytical "
-        "objectives keeps modeling disciplined while delivering transparent decision support across "
-        "both individual vehicles and market segments.",
+        "Separating the supervised price-prediction goal from the two secondary analytical "
+        "objectives keeps modeling disciplined while delivering transparent EUR decision support "
+        "across both individual vehicles and market segments.",
         source_ref="Phase 01 · docs/RESEARCH_QUESTIONS_AND_HYPOTHESES.md & reports/dataset_suitability_report.md",
     )

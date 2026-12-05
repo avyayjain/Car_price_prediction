@@ -1,22 +1,22 @@
 # CarDekho Used-Car Price Intelligence
 
-A reproducible, leakage-safe machine learning and storytelling presentation system for predicting used-car selling prices (`selling_price` in INR) in India, analyzing cross-sectional age and brand resale patterns, and surfacing out-of-sample pricing signals via a Streamlit web application.
+A reproducible, leakage-safe machine learning and storytelling presentation system for predicting used-car selling prices (`selling_price` originally recorded in INR in India, displayed in EUR across the application), analyzing cross-sectional age and brand resale patterns, and surfacing out-of-sample pricing signals via a Streamlit web application.
 
 ---
 
 ## 1. Project Overview
 
-**CarDekho Used-Car Price Intelligence** (`cardekho`) spans all ten structured CRISP-DM phases (**Phase 00 through Phase 09**), enforcing strict train/validation/test isolation, centralized YAML configuration, unit and UI testing, Ruff/pre-commit quality checks, cryptographic artifact locking, and presentation-style Streamlit delivery.
+**CarDekho Used-Car Price Intelligence** (`cardekho`) spans all ten structured CRISP-DM phases (**Phase 00 through Phase 09**), enforcing strict train/validation/test isolation, centralized YAML configuration, centralized ECB display currency conversion ([`src/cardekho/currency.py`](src/cardekho/currency.py)), unit and UI testing, Ruff/pre-commit quality checks, cryptographic artifact locking, and presentation-style Streamlit delivery.
 
-> **Current Stage:** **Phase 09 Complete** — Locked final model `P07-TUNED-XGB-T012` (`Test MAE ₹90,195.75`, `MdAPE 9.54%`, `R² 0.9493`), Phase 08 explainability/BI reports, and the 11-chapter interactive Streamlit presentation application (`app/Home.py`) are implemented and verified locally.
+> **Current Stage:** **Phase 09 Complete** — Locked final model `P07-TUNED-XGB-T012` (`Test MAE €898.12`, `Test RMSE €1,772.25`, `MdAPE 9.54%`, `R² 0.9493` under `1 EUR = 100.427 INR`, ECB reference rate dated `4 December 2026`), Phase 08 explainability/BI reports, and the 11-chapter interactive Streamlit presentation application (`app/Home.py`) are implemented and verified locally.
 
 ---
 
 ## 2. Business Objectives
 
-- **Primary Objective:** Predict used-car `selling_price` (INR) accurately on unseen listings from 11 approved vehicle and listing predictors.
+- **Primary Objective:** Predict used-car `selling_price` accurately on unseen listings from 11 approved vehicle and listing predictors (internal inference strictly in native INR; converted once at the UI presentation boundary to EUR via `1 EUR = 100.427 INR`).
 - **Secondary Objective 1 — Market Segmentation, Age & Brand Analytics:** Segment the market strictly from vehicle specifications (`k=3`), quantify cross-sectional age-price patterns, and evaluate valid `(brand, model)` matched-specification brand comparisons without causal overclaiming.
-- **Secondary Objective 2 — Out-of-Sample Pricing Intelligence:** Compare listing asking prices against model point estimates using the documented `±15%` reference band (`below_reference`, `near_reference`, `above_reference`).
+- **Secondary Objective 2 — Out-of-Sample Pricing Intelligence:** Compare listing asking prices against model point estimates using the documented currency-invariant `±15%` reference band (`below_reference`, `near_reference`, `above_reference`).
 
 ---
 
@@ -47,7 +47,7 @@ Car_price_prediction/
 │   ├── figures/                  # Approved Phase 02–08 PNG charts & interactive HTML
 │   ├── tables/                   # Phase 02–06 summary tables
 │   └── *.md, *.csv, *.json       # Audited reports, metrics, SHAP/BI outputs & access logs
-├── src/cardekho/                 # Importable Python package (cleaning, splitting, FE, tuning, BI, app_data, app_validation)
+├── src/cardekho/                 # Importable Python package (cleaning, splitting, FE, tuning, BI, currency, app_data, app_validation)
 ├── tests/                        # Comprehensive Pytest suite (unit, contract, integrity, AppTest UI)
 ├── docs/                         # Plan, Status, Methodology, Decisions, Log, Data Dictionary & User Guide
 ├── pyproject.toml                # Package config, Ruff & Pytest settings
@@ -100,7 +100,11 @@ Launch the interactive 11-chapter storytelling application (`app/Home.py`) with:
 
 - **Landing Screen (`Overview`):** Project overview, key verified statistics, **Start Presentation →**, and **Explore Price Predictor**.
 - **Modes:** Switch between **Presentation** (sequential `← Previous` / `Next →` + optional **Distraction-free view**) and **Explore** (direct chapter rail).
-- **Documentation:** See [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) for a complete walkthrough of prediction inputs, validation messages, and market signal interpretation.
+- **Currency Display & Exchange-Rate Governance (`src/cardekho/currency.py`):**
+  - All user-facing prices, price distributions, brand/segment medians, monetary errors (`MAE`, `RMSE`), and live predictions are displayed in **EUR (`€`)** using the single centralized configuration (`eur_price = inr_price / 100.427`, **1 EUR = 100.427 INR**, European Central Bank (ECB) reference rate dated **4 December 2026**).
+  - Underlying datasets, frozen model weights (`models/final_model.joblib`), internal `.predict()` calls, and deviation calculations remain strictly in native **INR**; conversion happens once at the presentation/reporting boundary, leaving `R²`, `MdAPE`, and `±15%` deviation percentages unchanged.
+  - Displayed EUR values are converted estimates of historical Indian used-car listings (`selling_price` in INR) and do not represent native European used-car market prices.
+- **Documentation:** See [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) for a complete walkthrough of prediction inputs, EUR conversion disclosures, validation messages, and market signal interpretation.
 
 ---
 

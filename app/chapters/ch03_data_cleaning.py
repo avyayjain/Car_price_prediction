@@ -5,7 +5,7 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from app.components.charts import render_approved_figure
+from app.components.charts import build_cleaning_summary_chart
 from app.components.metric_cards import (
     MetricCardSpec,
     render_caution,
@@ -14,6 +14,7 @@ from app.components.metric_cards import (
 )
 from app.components.navigation import get_chapter_meta
 from app.components.presentation_header import render_chapter_header
+from cardekho.currency import format_inr_as_eur, format_inr_as_eur_compact
 
 
 def render() -> None:
@@ -81,10 +82,7 @@ def render() -> None:
         st.dataframe(steps_df, use_container_width=True, hide_index=True)
 
     with c2:
-        render_approved_figure(
-            "cleaning_before_after_summary.png",
-            caption="Phase 03: Before/after row counts, target preservation, and anomaly flag summary.",
-        )
+        st.plotly_chart(build_cleaning_summary_chart(), use_container_width=True)
 
     render_caution(
         "Why Missing-Value Imputation Was Deferred",
@@ -110,7 +108,8 @@ def render() -> None:
         )
 
     render_takeaway(
-        "Cleaning preserved target selling_price (median ₹5,59,000, min ₹40,000, max ₹3.95 Cr) "
+        f"Cleaning preserved target selling_price (median {format_inr_as_eur(559_000, decimals=0)}, "
+        f"min {format_inr_as_eur(40_000, decimals=0)}, max {format_inr_as_eur_compact(39_500_000)} in EUR display) "
         "and raw odometer outliers transparently while enforcing deterministic deduplication and "
         "programmatic exclusion of all diagnostic flags.",
         source_ref="Phase 03 · reports/cleaning_report.md & src/cardekho/cleaning_rules.py",

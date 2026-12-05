@@ -43,17 +43,17 @@ The application is designed as a guided 11-chapter storytelling walkthrough insp
    - `engine` (cc displacement, `> 0`)
    - `max_power` (BHP, `> 0`)
    - `seats` (`2, 4, 5, 6, 7, 8, 9`)
-4. **Optional Seller Asking Price Check:** Tick **Compare with a seller's asking price** and enter an INR asking price to compute the Phase 08 model-estimated deviation signal.
-5. **Click `Estimate Selling Price (INR)`** or **`Reset Inputs`** to return to defaults.
+4. **Optional Seller Asking Price Check:** Tick **Compare with a seller's asking price** and enter an **EUR (`€`)** asking price (default `€5,000`) to compute the Phase 08 model-estimated deviation signal.
+5. **Click `Estimate Selling Price (EUR)`** or **`Reset Inputs`** to return to defaults. Optionally download the valuation summary (`cardekho_valuation_eur.json`).
 
-### How Prediction Works Under the Hood
-All inputs are validated by [`src/cardekho/app_validation.py`](../src/cardekho/app_validation.py) and passed as an exact 11-column DataFrame to `models/final_model.joblib`'s `.predict()` method (`TransformedTargetRegressor` + `config_a_baseline` `ColumnTransformer` + tuned `XGBRegressor`). Predictions are formatted in **Indian Rupees (INR)** using standard Indian comma grouping (Lakhs and Crores).
+### How Prediction Works Under the Hood & Currency Conversion
+All inputs are validated by [`src/cardekho/app_validation.py`](../src/cardekho/app_validation.py) and passed as an exact 11-column DataFrame to `models/final_model.joblib`'s `.predict()` method (`TransformedTargetRegressor` + `config_a_baseline` `ColumnTransformer` + tuned `XGBRegressor`). Internally, the frozen model outputs predictions in native **Indian Rupees (INR)** and optional user-entered EUR asking prices are converted to INR strictly for consistent comparison. At the presentation boundary, [`src/cardekho/currency.py`](../src/cardekho/currency.py) converts outputs once to **Euros (`EUR` / `€`)** via `eur_price = inr_price / 100.427` (**`1 EUR = 100.427 INR`**, European Central Bank (ECB) reference rate dated **4 December 2026**). Displayed EUR values represent converted estimates of historical Indian used-car listings, not native European used-car market prices.
 
 ---
 
 ## 4. Market Pricing Intelligence (`±15%` Reference Band)
 
-In **Chapter 09** and optional **Chapter 10** comparisons, asking prices are evaluated with the documented Phase 08 formula:
+In **Chapter 09** and optional **Chapter 10** comparisons, asking prices are evaluated with the documented currency-invariant Phase 08 formula:
 
 $$\text{pct\_deviation} = \frac{\text{asking\_price} - \text{predicted\_price}}{\text{predicted\_price}} \times 100$$
 
@@ -65,9 +65,9 @@ $$\text{pct\_deviation} = \frac{\text{asking\_price} - \text{predicted\_price}}{
 
 ## 5. Interpreting Explainability, Clustering & Resale Chapters
 
-- **SHAP Attributions (Chapter 08):** Computed in **`log1p(selling_price)` log-space** (additive in log units, multiplicative $\exp(\text{SHAP})$ on INR). They explain how the model weighs `max_power`, `vehicle_age`, `engine`, `km_driven`, and `transmission_type`—**not** causal impact.
-- **Unsupervised Clustering (Chapter 09):** `MiniBatchKMeans` (`k=3`) grouped `12,957` non-test cars purely on technical specs (`selling_price` excluded), separating budget manuals (`₹5.0L` post-hoc median), diesel utility vehicles (`₹9.5L`), and luxury automatics (`₹17.5L`).
-- **Age & Brand Comparisons (Chapter 09):** Age curves reflect **cross-sectional** snapshot differences across listing cohorts (not longitudinal tracking of the same VIN). Brand comparisons separate `11` mainstream brands with valid `(brand, model)` spec overlap from `6` observational luxury brands and `14` low-support brands (`n < 30`).
+- **SHAP Attributions (Chapter 08):** Computed in **`log1p(selling_price)` log-space** (additive in log units, multiplicative $\exp(\text{SHAP})$ on underlying price scale). Because log-space differences are scale-invariant, feature importance rankings (`max_power`, `vehicle_age`, `engine`, `km_driven`, `transmission_type`) remain identical under uniform EUR conversion; local waterfall base/prediction annotations are displayed in EUR (`€`) using the central ECB rate.
+- **Unsupervised Clustering (Chapter 09):** `MiniBatchKMeans` (`k=3`) grouped `12,957` non-test cars purely on technical specs (`selling_price` excluded), separating budget manuals (`€4.98k` converted post-hoc median), diesel utility vehicles (`€9.46k`), and luxury automatics (`€17.43k`).
+- **Age & Brand Comparisons (Chapter 09):** Age curves reflect **cross-sectional** snapshot differences across listing cohorts (not longitudinal tracking of the same VIN). Brand comparisons separate `11` mainstream brands with valid `(brand, model)` spec overlap from `6` observational luxury brands and `14` low-support brands (`n < 30`). All tables, interactive charts, and downloadable EUR CSVs convert monetary columns once at display/export time.
 
 ---
 
