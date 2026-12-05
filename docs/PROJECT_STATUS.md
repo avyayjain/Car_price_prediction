@@ -1,7 +1,7 @@
 # Project Status — CarDekho Used-Car Price Intelligence
 
-- **Current Phase:** Phase 07 — Hyperparameter Optimization, Final Model Selection & Test Evaluation (Completed Locally — Pending Push & Phase 08 Approval)
-- **Overall Status:** Phase 00–07 Complete Locally; Phase 08 Not Started
+- **Current Phase:** Phase 08 — Explainability, Clustering & Business Intelligence (Implementation Complete; Pending Local Commit / Approval)
+- **Overall Status:** Phase 00–07 Approved & Published; Phase 08 Complete Locally (Phase 09 Not Started)
 - **Completed Phases:**
   - Phase 00: Project Setup and Environment — **Complete** (`0ca55479a25cf643f0c8374eddf6ce11417b94ee`)
   - Phase 01: Business Understanding and Dataset Acquisition — **Complete** (`c20252e10e506caa3e5fbde564a6fc7ea2875687`)
@@ -11,31 +11,35 @@
   - Phase 04: Train/Validation/Test Splitting and Leakage-Safe Data Preparation — **Complete** (`1c08164384df55c972004dfc3c9f4dddd4d772e7`)
   - Phase 05: Feature Engineering and Leakage-Safe Preprocessing — **Complete** (`8e8277e38e9ea61f63789ed81c8939b098629974` / `d71903f6eef2a612d8e265e8075647ba4a3d49eb`)
   - Phase 06: Regression Model Development & Benchmarking — **Complete** (`d7deb655f94a0fb686732e9d8a9de56316e26271`, reviewed, approved, and published to `origin/master`)
-  - Phase 07: Hyperparameter Optimization, Final Model Selection & Test Evaluation — **Complete Locally** (`P07-TUNED-XGB-T012` locked, refitted on `12,957` `train+validation` rows, evaluated strictly once on `test.csv`, awaiting push & formal sign-off)
+  - Phase 07: Hyperparameter Optimization, Final Model Selection & Test Evaluation — **Complete** (`be7bc6e3b6b6e6c241b28625faee45aa16712cf6`, approved and published to `origin/master`; `P07-TUNED-XGB-T012` locked, refitted on `12,957` `train+validation` rows, evaluated strictly once on `test.csv`)
+  - Phase 08: Explainability, Clustering & Business Intelligence — **Implemented** (7 workstreams + Integrated BI Report + Data-Access Audit completed on `12,957` non-test rows; `test.csv` never accessed)
 - **Not Started Phases:**
-  - Phase 08: Explainability, Clustering and Business Intelligence — **Not Started** (awaiting explicit project-owner approval)
-  - Phase 09: Streamlit Application and Final Delivery — **Not Started**
+  - Phase 09: Streamlit Application and Final Delivery — **Not Started** (Awaiting Phase 08 Review & Explicit Project-Owner Approval)
 - **Current Tasks:**
-  - Phase 07 locally implemented, verified, and committed; awaiting project-owner review/push approval before starting Phase 08
+  - Final verification and local commit of Phase 08 (`feat: complete phase 08 explainability and business intelligence`; no automatic push)
 - **Pending Tasks:**
-  - Phase 08 permutation/SHAP explainability, feature ablation, market segmentation clustering, and depreciation/brand-retention/deal-pricing intelligence
+  - Phase 09 Streamlit application & final user documentation (awaiting explicit approval after Phase 08)
 - **Blockers / Discrepancies:**
-  - None (`0` errors across pytest, Ruff, pre-commit, notebook execution, and `uv pip check`)
+  - Artifact Governance Recommendation: `models/model_selection_lock.json` (`2,484` bytes) and `models/final_model_metadata.json` (`6,957` bytes) remain ignored under `models/*` in `.gitignore`; recommend adding explicit negation exceptions in `.gitignore` to track these small JSON audit records while keeping `.joblib` model binaries ignored.
 - **Latest Test & Benchmark Results:**
-  - `.\.venv-cardekho\Scripts\python.exe -m pytest --cov=cardekho --cov-report=term-missing` -> **103 passed, 0 warnings** (`87%` statement coverage)
-  - `.\.venv-cardekho\Scripts\python.exe -m ruff check src tests notebooks/07_Hyperparameter_Optimization_and_Final_Evaluation.ipynb` -> **All checks passed!** (`0` errors)
-  - `.\.venv-cardekho\Scripts\python.exe -m ruff format --check src tests notebooks/07_Hyperparameter_Optimization_and_Final_Evaluation.ipynb` -> **All files formatted** (`0` errors)
-  - `.\.venv-cardekho\Scripts\python.exe -m pre_commit run --all-files` -> all 9 hooks passed
+  - `.\.venv-cardekho\Scripts\python.exe -m pytest --cov=cardekho --cov-report=term-missing` -> **116 passed** (`86%` statement coverage across `4,974` statements)
+  - `.\.venv-cardekho\Scripts\python.exe -m ruff check src tests notebooks/08_Explainability_Clustering_and_Business_Intelligence.ipynb` -> **All checks passed!** (`0` errors)
+  - `.\.venv-cardekho\Scripts\python.exe -m ruff format --check src tests` -> **All files formatted** (`0` errors)
   - `uv pip check --python .\.venv-cardekho\Scripts\python.exe` -> **166** installed packages compatible
-  - `notebooks/07_Hyperparameter_Optimization_and_Final_Evaluation.ipynb` -> executed cleanly via `nbconvert` (`646,806` bytes, `0` errors; Optuna studies: `60/60` XGB, `30/30` CatBoost, `40/40` RF; `14/14` controlled CV checks; `6` validation candidates compared)
-  - Locked Final Model (`models/model_selection_lock.json`, immutable pre-test): **`P07-TUNED-XGB-T012`** (`XGBRegressor`, `config_a_baseline`, `log1p`) — Train CV MAE `95,614.06 INR` | Validation MAE `97,431.17 INR` (`+2,640.08 INR` over `P06-25-XGB-BASE-LOG1P` `100,071.25 INR`, `0` negative preds) | Refitted on `12,957` `train+validation` rows -> **`models/final_model.joblib`** (`167` fitted features; reload max abs diff `0.000e+00 INR`; `models/provisional_phase06_candidate*` preserved untouched)
-  - Single-Pass Final Test Evaluation (`data/processed/test.csv`, `2,287` rows, evaluated strictly once): **`test_mae = 90,195.75 INR`**, **`test_rmse = 177,981.96 INR`**, **`test_r2 = 0.9493`**, **`test_mdape = 9.54%`**, **`negative_pred_count = 0`** (min `85,682.09 INR`, max `8,489,623.00 INR`)
-  - Dataset & Split Integrity (unmodified SHA-256 verified):
-    - `data/raw/cardekho_dataset.csv`: `72481e7f9dbe00166742504d68fa5be466a0f271271c536316e1bf1af96a38b0`
-    - `data/interim/cardekho_cleaned.csv`: `7e31c3276bce9e86d537c2b5737aa90143c556ae29a2c27eb918a74648cafd57`
+  - Phase 08 Key Verified Outputs (`data/processed/test.csv` strictly untouched):
+    - **SHAP (500 bg / 1,000 explain, `log1p`):** max additivity residual `3.43e-05 <= 1e-03`; top raw predictors `max_power` (`0.3043`), `vehicle_age` (`0.2442`), `engine` (`0.1158`), `km_driven` (`0.0465`), `transmission_type` (`0.0449`).
+    - **Validation Permutation (train-only clone, `n_repeats=10`, baseline `97,431.17 INR`):** top shifts `max_power` (`+283,792.18 INR`, `+291.27%`), `vehicle_age` (`+168,829.31 INR`, `+173.28%`), `engine` (`+74,707.01 INR`, `+76.68%`).
+    - **Feature Ablation (`5` experiments):** removing `usage` (`vehicle_age, km_driven, mileage`) caused the largest degradation (`+55,136.28 INR`, `+56.59%` val MAE).
+    - **Unsupervised Clustering (`selling_price` excluded):** `MiniBatchKMeans` on `numeric_plus_compact_cat_no_model` (`k=3`, Silhouette `0.4703`, ARI `0.5824`; post-hoc segment medians `5.0L`, `9.5L`, `17.5L INR`).
+    - **Age, Brand & OOF Pricing BI (`12,957` rows):** Spearman `rho = -0.4809` (`p < 1e-100`); `11` mainstream brands matched via valid `(brand, model)` counterfactuals + `6` luxury/niche kept observational; OOF pricing signals `70.11%` `near_reference`, `12.98%` `below_reference`, `16.91%` `above_reference` (`±15%` band).
+  - Locked Final Model & Dataset Integrity (all SHA-256 unchanged):
+    - `models/final_model.joblib`: `9fe7c8b07865e83d13506480f42dabb5496d116bee3f0121922865c53350ca39`
+    - `models/final_model_metadata.json`: `4d10be0bda852967cc8398c31e55c7bc32fb6c30fb6af7eb8ec2a113bec98611`
+    - `models/model_selection_lock.json`: `7f7c580801d1055d9b811c40f09115797e935b0df7295d5590cb7a7b82b40d61`
+    - `models/provisional_phase06_candidate.joblib`: `d74337525123d286a5b312d25b1e54c63878a0697f9ad011ae21df5f413fb248`
     - `data/processed/train.csv`: `ee2d325679c0b4bb7ac2066f906010dcaef0022643bd5bc40af6d19ab8dd4f4b`
     - `data/processed/validation.csv`: `38fd7262ef46d0e7bdf4100245cf41d71fc9b840aa1093986127b44649a189f3`
     - `data/processed/test.csv`: `0768be6ed361309d9f421acc50b5d7dbd7802e39ade9e4dbf1a89d3dd8dd9b10`
-- **Latest Published Remote Commit:** `d7deb655f94a0fb686732e9d8a9de56316e26271` (Phase 06 on `origin/master`; Phase 07 committed locally, awaiting push approval)
-- **Next Action:** Await project-owner approval to push Phase 07 commit and start Phase 08
+- **Latest Published Remote Commit:** `be7bc6e3b6b6e6c241b28625faee45aa16712cf6` (Phase 07 published to `origin/master`)
+- **Next Action:** Complete local Phase 08 commit (`feat: complete phase 08 explainability and business intelligence`), verify clean Git tree, and await project-owner review/push and Phase 09 approval
 - **Last Updated Date:** 2026-12-05

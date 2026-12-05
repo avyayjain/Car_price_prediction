@@ -101,3 +101,38 @@ def load_json(path: Path) -> dict[str, Any]:
         raise ValueError(f"JSON root must be a mapping, got {type(content).__name__}: {path}")
 
     return content
+
+
+def dataframe_to_markdown(
+    df: Any,
+    *,
+    floatfmt: str | None = None,
+) -> str:
+    """Render a pandas DataFrame as a GitHub-flavored markdown table without tabulate."""
+    from numbers import Integral, Real
+
+    if df.empty:
+        return "_No records._"
+    cols = [str(c) for c in df.columns]
+    lines = [
+        "| " + " | ".join(cols) + " |",
+        "| " + " | ".join("---" for _ in cols) + " |",
+    ]
+    for _, row in df.iterrows():
+        cells: list[str] = []
+        for col in df.columns:
+            val = row[col]
+            if isinstance(val, Real) and not isinstance(val, bool | Integral):
+                fval = float(val)
+                if fval != fval:  # NaN check
+                    cells.append("NaN")
+                elif floatfmt is not None:
+                    cells.append(format(fval, floatfmt))
+                elif abs(fval) >= 100:
+                    cells.append(f"{fval:,.2f}")
+                else:
+                    cells.append(f"{fval:.4f}")
+            else:
+                cells.append(str(val))
+        lines.append("| " + " | ".join(cells) + " |")
+    return "\n".join(lines)
