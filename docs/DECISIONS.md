@@ -1,0 +1,53 @@
+# Architectural & Methodological Decisions (`DECISIONS.md`)
+
+This log records significant technical, tooling, and methodological decisions made throughout the CarDekho Used-Car Price Intelligence project.
+
+---
+
+## DEC-001: Dedicated Python 3.10.17 Environment (`.venv-cardekho`)
+- **Date:** 2026-12-05
+- **Phase:** Phase 00
+- **Status:** Approved (per Master Development Specification Section 2)
+- **Context:** The repository initially contained a PyCharm-created `.venv` running Python 3.9.6 (`pip` + `setuptools` only). Python 3.10.17 is available locally via `uv`.
+- **Decision:** Create a separate project virtual environment `.venv-cardekho` using Python 3.10.17 (`uv venv .venv-cardekho --python 3.10.17`), and leave the pre-existing `.venv` completely untouched.
+- **Rationale:** Satisfies modern typing and library compatibility across `scikit-learn`, `catboost`, `xgboost`, `shap`, and `streamlit` while honoring the strict requirement not to delete or overwrite `.venv`.
+
+## DEC-002: `src/` Package Layout with Package Name `cardekho`
+- **Date:** 2026-12-05
+- **Phase:** Phase 00
+- **Status:** Approved
+- **Context:** The project must be importable, modular, and testable without accidental relative-import leakage from the repository root.
+- **Decision:** Configure `pyproject.toml` with `setuptools` package discovery rooted at `src/` (`cardekho` package) and install in editable mode (`--no-deps -e .`), alongside `pythonpath = ["src"]` in pytest configuration.
+- **Rationale:** Guarantees consistent imports across tests, notebooks, scripts, and the future Streamlit application.
+
+## DEC-003: Pinned Reproducible Dependencies in `requirements.txt` and `requirements-dev.txt`
+- **Date:** 2026-12-05
+- **Phase:** Phase 00
+- **Status:** Approved
+- **Context:** Spec Section 4 requires compatible, reproducible dependency versions rather than unpinned or blindly newest releases.
+- **Decision:** Resolve and pin verified compatible versions for Python 3.10.17 via `uv pip compile` (`pandas==2.2.3`, `numpy==2.0.2`, `scipy==1.14.1`, `scikit-learn==1.6.1`, `matplotlib==3.10.9`, `xgboost==2.1.4`, `catboost==1.2.10`, `shap==0.49.1`, `optuna==4.1.0`, `streamlit==1.42.2`, etc.) and verify runtime imports in `tests/test_project_setup.py`.
+- **Rationale:** Prevents silent breakage across transitive dependencies (`numba`, `llvmlite`, `pyarrow`) and guarantees repeatable environment recreation.
+
+## DEC-004: Centralized YAML Configuration and Namespace Logging
+- **Date:** 2026-12-05
+- **Phase:** Phase 00
+- **Status:** Approved
+- **Context:** Spec Sections 4 & 10 require centralized configuration, explicit validation, logging in reusable modules, and zero hardcoded absolute paths.
+- **Decision:** Store project, data, split, CV, experiment, artifact, and logging settings in `configs/config.yaml`, loaded into frozen dataclasses via `cardekho.config.load_config()`, with relative paths resolved from repository root and optional `.env` overrides. Logging is centralized in `cardekho.logging_config`.
+- **Rationale:** Provides type-safe, validated access to project settings across all future modules without path fragility.
+
+## DEC-005: Regression-Only Framing & 70/15/15 Split Strategy
+- **Date:** 2026-12-05
+- **Phase:** Phase 00
+- **Status:** Approved (per Master Development Specification Sections 7–8)
+- **Context:** `selling_price` is a continuous target in INR.
+- **Decision:** Enforce 70% train / 15% validation / 15% test splitting (`random_state=42`) with 5-fold shuffled KFold CV on training data only, and restrict modeling to the 7 specified regression algorithms evaluated on the original INR scale (MAE, RMSE, R², MdAPE).
+- **Rationale:** Eliminates data leakage and ensures academically defensible regression evaluation.
+
+## DEC-006: Upgrade `matplotlib` (`3.10.9`) and `shap` (`0.49.1`) to Eliminate Deprecation Warnings
+- **Date:** 2026-12-05
+- **Phase:** Phase 00 (Review Housekeeping)
+- **Status:** Approved
+- **Context:** Initial `pytest` execution surfaced 923 deprecation warnings: 14 `PyparsingDeprecationWarning`s from `matplotlib==3.9.4` with `pyparsing==3.3.3`, and 909 NumPy 2.0 `DeprecationWarning`s (`np.dtype(np.inexact)` / `np.floating`) from `shap==0.46.0` with `numpy==2.0.2`.
+- **Decision:** Upgrade `matplotlib` to `3.10.9` and `shap` to `0.49.1` (instead of suppressing warnings) and update `requirements.txt`, `pyproject.toml`, and `README.md`.
+- **Rationale:** Resolves root causes upstream while remaining fully compatible with Python `3.10.17`, `numpy==2.0.2`, `scipy==1.14.1`, `scikit-learn==1.6.1`, `catboost==1.2.10`, and `xgboost==2.1.4` (`uv pip check` reports 166 compatible packages; `pytest` runs with 0 warnings).

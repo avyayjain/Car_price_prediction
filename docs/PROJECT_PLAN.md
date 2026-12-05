@@ -1,0 +1,57 @@
+# Project Plan — CarDekho Used-Car Price Intelligence
+
+Authoritative reference: [`docs/MASTER_DEVELOPMENT_SPEC.md`](MASTER_DEVELOPMENT_SPEC.md)
+
+---
+
+## Phase Roadmap, Objectives, Deliverables & Acceptance Criteria
+
+### Phase 00: Project Setup and Environment
+- **Objectives:** Inspect existing repository and Python environments; preserve existing `.venv` (Python 3.9.6); create dedicated Python 3.10.17 environment (`.venv-cardekho`); establish exact directory structure, importable `cardekho` package, centralized YAML config, structured logging, reproducible dependencies, Ruff/pytest/pre-commit tooling, and core documentation.
+- **Deliverables:** Directory tree with `.gitkeep` placeholders, `src/cardekho/*`, `configs/config.yaml`, `pyproject.toml`, `requirements.txt`, `requirements-dev.txt`, `.gitignore`, `.env.example`, `.pre-commit-config.yaml`, `Makefile`, `LICENSE`, `README.md`, `tests/test_project_setup.py`, and initial `docs/*` files.
+- **Acceptance Criteria:** `cardekho` imports from `src/cardekho`, all dependencies import cleanly on Python 3.10.17, `pytest` passes 100%, `ruff check` and `ruff format --check` pass with zero errors, `.venv` remains untouched, and tracking docs reflect actual verified results.
+
+### Phase 01: Business Understanding and Dataset Acquisition
+- **Objectives:** Formalize business success criteria and pricing intelligence use cases; acquire the CarDekho raw dataset into `data/raw/`; inspect raw schema without data leakage; update `configs/config.yaml` and `docs/DATA_DICTIONARY.md` with observed facts.
+- **Deliverables:** Verified raw CSV in `data/raw/`, updated `docs/DATA_DICTIONARY.md`, dataset acquisition log in `docs/DEVELOPMENT_LOG.md`, and schema validation checks.
+- **Acceptance Criteria:** Raw file integrity verified (row/column counts, checksum/source documented); zero unverified schema assumptions; `DATA_DICTIONARY.md` reflects actual CSV columns.
+
+### Phase 02: Data Understanding and Exploratory Data Analysis (EDA)
+- **Objectives:** Profile distributions, missingness, duplicates, outliers, unit inconsistencies, target (`selling_price`) skewness, age/depreciation patterns, and brand resale signals.
+- **Deliverables:** Reproducible EDA notebook(s) in `notebooks/`, summary statistics tables in `reports/tables/`, and EDA visualizations in `reports/figures/`.
+- **Acceptance Criteria:** All findings backed by executed notebook/script outputs; anomalies and data-cleaning rules explicitly catalogued in `docs/DECISIONS.md`.
+
+### Phase 03: Data Cleaning and Preparation
+- **Objectives:** Implement deterministic, testable cleaning functions in `src/cardekho/` (string-to-numeric unit parsing, duplicate handling, invalid record filtering, consistent brand/model extraction) without fitting data-dependent imputers/scalers across split boundaries.
+- **Deliverables:** Modular cleaning module(s), unit tests covering edge cases, interim cleaned dataset in `data/interim/`, and updated `docs/DATA_DICTIONARY.md`.
+- **Acceptance Criteria:** Cleaning pipeline is deterministic, idempotent, and covered by passing unit tests.
+
+### Phase 04: Train/Validation/Test Splitting and Feature Engineering
+- **Objectives:** Perform reproducible 70% / 15% / 15% split (`random_state=42`, checking price-quantile stratification bin sizes); engineer domain features (vehicle age, annual usage, brand tier, engine/power/mileage ratios, etc.) safely inside pipeline/transform boundaries.
+- **Deliverables:** Splitting & feature engineering modules, unit tests verifying zero train/val/test leakage and exact split proportions, persisted split artifacts in `data/processed/`.
+- **Acceptance Criteria:** Zero row overlap across splits; split proportions verified; all fitted transformers scoped strictly to training data.
+
+### Phase 05: Rough Dimensionality Reduction and Feature Selection
+- **Objectives:** Conduct exploratory feature analysis on the training set only (correlation, Mutual Information Regression, SelectKBest, and exploratory PCA experiments).
+- **Deliverables:** Feature analysis report/tables in `reports/tables/` and `reports/figures/`, documented selection decisions in `docs/DECISIONS.md`.
+- **Acceptance Criteria:** Analysis performed strictly without touching validation or test sets; PCA treated strictly as an experiment rather than mandatory transformation.
+
+### Phase 06: Regression Model Development
+- **Objectives:** Implement and compare all 7 candidate regression models (Dummy, Linear Regression, Decision Tree, Random Forest, SVR, XGBoost, CatBoost) under both raw `selling_price` and `log1p(selling_price)` target formulations, using `Pipeline` and `ColumnTransformer` with model-appropriate preprocessing.
+- **Deliverables:** Training/evaluation pipeline modules, experiment results logged in `reports/experiment_log.csv`, unit tests for model/pipeline contracts, validation comparison tables (MAE, RMSE, R², MdAPE on original INR scale).
+- **Acceptance Criteria:** All 7 models trained and evaluated on validation set using original INR-scale metrics; test set remains completely untouched.
+
+### Phase 07: Cross-Validation, Hyperparameter Tuning and Final Evaluation
+- **Objectives:** Run 5-fold shuffled KFold CV (`random_state=42`) on the training partition; tune top models with Optuna on training CV/validation; select final model on validation performance; refit final pipeline on train + validation; evaluate **once** on the untouched test set; persist complete preprocessing + model artifact and metadata.
+- **Deliverables:** Tuned pipeline, `reports/experiment_log.csv` entries, final test evaluation table, persisted `models/final_model.joblib` and `models/model_metadata.json`.
+- **Acceptance Criteria:** Test set evaluated strictly once after model selection; final artifact bundles preprocessing + estimator and passes serialization roundtrip tests.
+
+### Phase 08: Explainability, Clustering and Business Intelligence
+- **Objectives:** Compute permutation importance, SHAP explanations, and feature ablation; run exploratory clustering for market segmentation (separate from predictive pipeline); deliver depreciation-by-age, brand-resale retention, and asking-vs-predicted price intelligence analyses.
+- **Deliverables:** Explainability plots (`reports/figures/`), segmentation & business intelligence tables (`reports/tables/`), and business insights summary.
+- **Acceptance Criteria:** Explanations align with domain sanity checks; business intelligence outputs directly support Streamlit decision features.
+
+### Phase 09: Streamlit Application and Final Delivery
+- **Objectives:** Build modular Streamlit application in `app/` consuming the persisted pipeline for single-car price prediction, market deal assessment (asking vs. estimated price), depreciation/brand insights, and explainability views; validate user inputs; complete `docs/USER_GUIDE.md` and final QA.
+- **Deliverables:** Working Streamlit app in `app/`, input validation tests, complete `docs/USER_GUIDE.md`, updated `README.md`, and final project review report.
+- **Acceptance Criteria:** App launches cleanly, rejects invalid inputs gracefully, produces predictions matching saved pipeline tests, and all documentation/tests pass.

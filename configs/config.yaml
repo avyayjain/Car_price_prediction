@@ -1,0 +1,52 @@
+project:
+  name: "CarDekho Used-Car Price Intelligence"
+  package_name: "cardekho"
+  version: "0.1.0"
+  random_seed: 42
+
+data:
+  raw_dir: "data/raw"
+  interim_dir: "data/interim"
+  processed_dir: "data/processed"
+  raw_filename: null
+  target_column: "selling_price"
+
+split:
+  train_size: 0.70
+  val_size: 0.15
+  test_size: 0.15
+  random_state: 42
+  stratify_by_price_quantile: true
+  n_price_quantiles: 10
+
+cross_validation:
+  n_splits: 5
+  shuffle: true
+  random_state: 42
+
+experiments:
+  log_path: "reports/experiment_log.csv"
+  primary_metric: "rmse"
+  metrics:
+    - "mae"
+    - "rmse"
+    - "r2"
+    - "mdape"
+  target_transforms:
+    - "raw"
+    - "log1p"
+
+artifacts:
+  models_dir: "models"
+  reports_dir: "reports"
+  figures_dir: "reports/figures"
+  tables_dir: "reports/tables"
+  final_model_path: "models/final_model.joblib"
+  model_metadata_path: "models/model_metadata.json"
+
+logging:
+  level: "INFO"
+  log_dir: "logs"
+  log_file: "logs/cardekho.log"
+  format: "%(asctime)s | %(levelname)-8s | %(name)s | %(message)s"
+  date_format: "%Y-%m-%d %H:%M:%S"

@@ -1,0 +1,9 @@
+-r requirements.txt
+
+# Development and quality-assurance dependencies pinned for Python 3.10.17
+pytest==8.4.2
+pytest-cov==6.3.0
+jupyter==1.1.1
+ipykernel==6.31.0
+ruff==0.9.10
+pre-commit==4.6.2

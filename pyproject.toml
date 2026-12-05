@@ -1,0 +1,96 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cardekho"
+version = "0.1.0"
+description = "CarDekho Used-Car Price Intelligence: ML regression, resale analytics, and Streamlit pricing intelligence."
+readme = "README.md"
+license = { file = "LICENSE" }
+# Verified project environment uses Python 3.10.17
+requires-python = ">=3.10,<3.12"
+authors = [
+    { name = "CarDekho Used-Car Price Intelligence Team" }
+]
+keywords = ["machine-learning", "regression", "used-cars", "cardekho", "streamlit"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "pandas==2.2.3",
+    "numpy==2.0.2",
+    "scipy==1.14.1",
+    "scikit-learn==1.6.1",
+    "matplotlib==3.10.9",
+    "seaborn==0.13.2",
+    "plotly==5.24.1",
+    "statsmodels==0.14.6",
+    "xgboost==2.1.4",
+    "catboost==1.2.10",
+    "shap==0.49.1",
+    "optuna==4.1.0",
+    "streamlit==1.42.2",
+    "joblib==1.4.2",
+    "pyyaml==6.0.4",
+    "python-dotenv==1.2.4",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==8.4.2",
+    "pytest-cov==6.3.0",
+    "jupyter==1.1.1",
+    "ipykernel==6.31.0",
+    "ruff==0.9.10",
+    "pre-commit==4.6.2",
+]
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["cardekho*"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+src = ["src", "tests"]
+exclude = [
+    ".venv",
+    ".venv-cardekho",
+    "venv",
+    ".git",
+    ".idea",
+    "__pycache__",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".ipynb_checkpoints",
+    "main.py",
+]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "N"]
+ignore = []
+
+[tool.ruff.lint.isort]
+known-first-party = ["cardekho"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "auto"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-v --strict-markers"
+markers = [
+    "setup: Phase 00 project setup and environment verification tests",
+]

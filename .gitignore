@@ -1,0 +1,70 @@
+# Virtual environments
+.venv/
+.venv-cardekho/
+venv/
+env/
+
+# Python caches and build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# Jupyter notebooks checkpoints
+.ipynb_checkpoints/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Datasets (raw, interim, and processed unless explicitly approved)
+data/raw/*
+data/interim/*
+data/processed/*
+!data/raw/.gitkeep
+!data/interim/.gitkeep
+!data/processed/.gitkeep
+*.csv
+*.parquet
+*.feather
+*.xlsx
+!reports/experiment_log.csv
+
+# Generated model artifacts and training logs
+models/*
+!models/.gitkeep
+*.joblib
+*.pkl
+*.pickle
+*.cbm
+*.xgb
+*.ubj
+catboost_info/
+
+# Logs and temporary files
+logs/
+*.log
+*.tmp
+*.temp
+*.bak
+*.swp
+*~
+
+# IDE and OS-specific files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
