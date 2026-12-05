@@ -70,8 +70,8 @@ def _get_default_inputs(reference_schema: Mapping[str, Any]) -> dict[str, Any]:
 def init_prediction_state(
     state: MutableMapping[str, Any],
     reference_schema: Mapping[str, Any],
-) -> None:
-    """Initialize all Live Price Prediction session keys if unset."""
+) -> str | None:
+    """Initialize Live Price Prediction session keys if unset and reconcile brand-model state."""
     defaults = _get_default_inputs(reference_schema)
     key_map = {
         "pred_brand": defaults["brand"],
@@ -92,7 +92,7 @@ def init_prediction_state(
     for k, v in key_map.items():
         if k not in state:
             state[k] = v
-    sync_brand_model_state(state, reference_schema)
+    return sync_brand_model_state(state, reference_schema)
 
 
 def sync_brand_model_state(
@@ -142,6 +142,26 @@ def reset_prediction_state(
     state["pred_asking_price"] = 500000
     state["pred_use_asking"] = False
     state["pred_last_result"] = None
+
+
+def _apply_selected_model_profile(reference_schema: Mapping[str, Any]) -> None:
+    """Callback to populate median specs for the currently selected Brand and Model."""
+    brand = str(st.session_state["pred_brand"]) if "pred_brand" in st.session_state else ""
+    model = str(st.session_state["pred_model"]) if "pred_model" in st.session_state else ""
+    prof_key = f"{brand}||{model}"
+    prof = reference_schema["model_profiles"].get(prof_key)
+    if prof is not None:
+        apply_inputs_to_state(st.session_state, prof)
+
+
+def _apply_preset_inputs(inputs: Mapping[str, Any]) -> None:
+    """Callback to apply a quick sample preset before widget instantiation."""
+    apply_inputs_to_state(st.session_state, inputs)
+
+
+def _handle_reset_inputs(reference_schema: Mapping[str, Any]) -> None:
+    """Callback to reset all prediction form inputs before widget instantiation."""
+    reset_prediction_state(st.session_state, reference_schema)
 
 
 def _render_prediction_output(result: PredictionResult) -> None:
@@ -236,32 +256,36 @@ def render_live_prediction_section() -> None:
         )
         return
 
-    init_prediction_state(st.session_state, schema)
+    reset_notice = init_prediction_state(st.session_state, schema)
     bounds = schema["numeric_bounds"]
     cat_opts = schema["categorical_options"]
     brands: list[str] = list(schema["brands"])
 
-    # Quick Presets & Reset bar
+    # Quick Presets & Reset bar (callbacks update widget-backed state before widgets run)
     st.markdown("#### Quick Presets & Controls")
     presets = schema.get("sample_presets", [])
     ctrl_cols = st.columns([2, 2, 2, 1.4])
     for idx, preset in enumerate(presets[:3]):
         with ctrl_cols[idx]:
-            if st.button(
+            st.button(
                 preset["label"],
                 key=f"_preset_btn_{idx}",
+                on_click=_apply_preset_inputs,
+                args=(preset["inputs"],),
                 use_container_width=True,
-            ):
-                apply_inputs_to_state(st.session_state, preset["inputs"])
-                st.rerun()
+            )
     with ctrl_cols[3]:
-        if st.button("Reset Inputs", key="_reset_pred_btn", use_container_width=True):
-            reset_prediction_state(st.session_state, schema)
-            st.rerun()
+        st.button(
+            "Reset Inputs",
+            key="_reset_pred_btn",
+            on_click=_handle_reset_inputs,
+            args=(schema,),
+            use_container_width=True,
+        )
 
     st.markdown("<div class='section-spacer'></div>", unsafe_allow_html=True)
 
-    # Dependent Brand -> Model selector outside form so brand updates valid models
+    # Dependent Brand -> Model selector (already reconciled before widgets are instantiated)
     st.markdown("#### 1. Vehicle Identity (Dependent Brand & Model Selection)")
     id_c1, id_c2, id_c3 = st.columns([2.2, 2.2, 1.6])
     with id_c1:
@@ -272,11 +296,10 @@ def render_live_prediction_section() -> None:
             help="Selecting a brand filters available models to verified dataset pairs.",
         )
 
-    reset_notice = sync_brand_model_state(st.session_state, schema)
     valid_models = get_models_for_brand(selected_brand, schema)
 
     with id_c2:
-        selected_model = st.selectbox(
+        st.selectbox(
             "Model",
             options=valid_models,
             key="pred_model",
@@ -285,17 +308,14 @@ def render_live_prediction_section() -> None:
 
     with id_c3:
         st.markdown("<div style='height:1.72rem;'></div>", unsafe_allow_html=True)
-        prof_key = f"{selected_brand}||{selected_model}"
-        if st.button(
+        st.button(
             "Fill Typical Specs",
             key="_fill_model_profile_btn",
+            on_click=_apply_selected_model_profile,
+            args=(schema,),
             use_container_width=True,
             help="Populate medians for this model (age, engine, power, mileage, fuel, gear).",
-        ):
-            prof = schema.get("model_profiles", {}).get(prof_key)
-            if prof:
-                apply_inputs_to_state(st.session_state, prof)
-                st.rerun()
+        )
 
     if reset_notice:
         st.info(reset_notice)

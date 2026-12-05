@@ -362,6 +362,69 @@ def test_streamlit_apptest_navigation_and_live_predictor() -> None:
     assert at.session_state["pred_last_result"] is None
 
 
+def test_streamlit_apptest_typical_profile_presets_and_reset() -> None:
+    """Verify Fill Typical Specs, Brand->Model switch, Quick Presets, and Reset via callbacks."""
+    schema = load_reference_schema(REPO_ROOT)
+    app_path = str(REPO_ROOT / "app" / "Home.py")
+    at = AppTest.from_file(app_path, default_timeout=30)
+    at.run()
+    assert not at.exception
+
+    # Navigate directly to Chapter 10 Live Predictor
+    at.button(key="_hero_open_pred").click().run()
+    assert not at.exception
+    assert at.session_state[NAV_INDEX_KEY] == 10
+
+    # Switch brand from Maruti -> Hyundai; Model must reset compatibly without exception
+    at.selectbox(key="pred_brand").select("Hyundai").run()
+    assert not at.exception
+    assert at.session_state["pred_brand"] == "Hyundai"
+    assert at.session_state["pred_model"] in schema["brand_to_models"]["Hyundai"]
+
+    # Choose Creta, mutate specs & generate prediction, then click Fill Typical Specs callback
+    at.selectbox(key="pred_model").select("Creta").run()
+    assert not at.exception
+    at.number_input(key="pred_vehicle_age").set_value(18).run()
+    at.number_input(key="pred_km_driven").set_value(210_000).run()
+    at.button(key="_run_predict_btn").click().run()
+    assert not at.exception
+    assert at.session_state["pred_last_result"] is not None
+
+    at.button(key="_fill_model_profile_btn").click().run()
+    assert not at.exception
+    creta_profile = schema["model_profiles"]["Hyundai||Creta"]
+    assert at.session_state["pred_brand"] == "Hyundai"
+    assert at.session_state["pred_model"] == "Creta"
+    assert at.session_state["pred_vehicle_age"] == creta_profile["vehicle_age"]
+    assert at.session_state["pred_km_driven"] == creta_profile["km_driven"]
+    assert at.session_state["pred_engine"] == creta_profile["engine"]
+    assert at.session_state["pred_last_result"] is None
+
+    # Click BMW preset callback and verify full specification & result-clearing behavior
+    bmw_preset = schema["sample_presets"][2]["inputs"]
+    at.button(key="_preset_btn_2").click().run()
+    assert not at.exception
+    assert at.session_state["pred_brand"] == bmw_preset["brand"]
+    assert at.session_state["pred_model"] == bmw_preset["model"]
+    assert at.session_state["pred_engine"] == bmw_preset["engine"]
+    assert at.session_state["pred_last_result"] is None
+
+    # Run prediction with asking price enabled, then click Reset Inputs callback
+    at.checkbox(key="pred_use_asking").check().run()
+    at.button(key="_run_predict_btn").click().run()
+    assert not at.exception
+    assert at.session_state["pred_last_result"] is not None
+
+    at.button(key="_reset_pred_btn").click().run()
+    assert not at.exception
+    default_preset = schema["sample_presets"][0]["inputs"]
+    assert at.session_state["pred_brand"] == default_preset["brand"]
+    assert at.session_state["pred_model"] == default_preset["model"]
+    assert at.session_state["pred_vehicle_age"] == default_preset["vehicle_age"]
+    assert at.session_state["pred_use_asking"] is False
+    assert at.session_state["pred_last_result"] is None
+
+
 def test_test_csv_checksum_untouched() -> None:
     """Confirm data/processed/test.csv hash matches Phase 04/07 baseline (never modified)."""
     test_path = REPO_ROOT / "data" / "processed" / "test.csv"
