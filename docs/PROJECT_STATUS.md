@@ -13,11 +13,11 @@
   - Phase 06: Regression Model Development & Benchmarking — **Complete** (`d7deb655f94a0fb686732e9d8a9de56316e26271`, reviewed, approved, and published to `origin/master`)
   - Phase 07: Hyperparameter Optimization, Final Model Selection & Test Evaluation — **Complete** (`be7bc6e3b6b6e6c241b28625faee45aa16712cf6`, approved and published to `origin/master`; `P07-TUNED-XGB-T012` locked, refitted on `12,957` `train+validation` rows, evaluated strictly once on `test.csv`)
   - Phase 08: Explainability, Clustering & Business Intelligence — **Complete & Published on GitHub** (`3173a150459c64284101672c41184e4e9a8ab019` + review reconciliation `e2902ad7982166ad945552039b3cecf1139783bb` on `origin/master`; `test.csv` never accessed)
-  - Phase 09: Streamlit Application, Presentation Experience & Final Delivery — **Complete Locally** (`app/Home.py` presentation storytelling app covering Landing + Chapters `01`–`11` + validated live predictor reading frozen `P07-TUNED-XGB-T012`; `test.csv` never accessed)
+  - Phase 09: Streamlit Application, Presentation Experience & Final Delivery — **Complete Locally** (`app/Home.py` presentation storytelling app covering Landing + Chapters `01`–`11` + validated live predictor reading frozen `P07-TUNED-XGB-T012`; `test.csv` read only for SHA-256 integrity verification)
 - **Not Started Phases:**
   - None (all Phases 00–09 implemented and verified)
 - **Current Tasks:**
-  - Final verification and local commit of Phase 09 presentation-style Streamlit application (`NO` automatic push to remote)
+  - Documentation-only clarification of Phase 09 test dataset SHA-256 integrity audit (`NO` automatic push to remote)
 - **Pending Tasks:**
   - Optional project-owner review and manual remote push / deployment of `app/Home.py` if desired (local repository verified end-to-end; not deployed to production)
 - **Blockers / Discrepancies:**
@@ -29,6 +29,7 @@
   - `uv pip check --python .\.venv-cardekho\Scripts\python.exe` -> **166** installed packages compatible
   - `.\.venv-cardekho\Scripts\python.exe -m pre_commit run --all-files` -> all hooks pass cleanly
   - **Live Browser Render Verification:** Headless Chromium CDP verification across Landing (`ch00`) + Chapters `02`, `04`, `06`, `07`, `08`, `09`, `10` (both form & settled valuation result), and `11` confirmed zero Streamlit runtime exceptions and clean layout/chart hydration.
+  - **Phase 09 Test Data Integrity Audit:** During Phase 09, the test dataset was not loaded into a DataFrame, analysed, used for inference, training, feature selection, or application decisions. The file was read only for a SHA-256 integrity verification to confirm that its contents remained unchanged.
   - Locked Final Model & Dataset Integrity (all SHA-256 unchanged):
     - `models/final_model.joblib` (gitignored): `9fe7c8b07865e83d13506480f42dabb5496d116bee3f0121922865c53350ca39`
     - `models/final_model_metadata.json` (Git-tracked): `4d10be0bda852967cc8398c31e55c7bc32fb6c30fb6af7eb8ec2a113bec98611`

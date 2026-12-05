@@ -386,4 +386,5 @@
   - `.\.venv-cardekho\Scripts\python.exe -m pre_commit run --all-files` -> all hooks passed cleanly
   - Verified live local Streamlit server rendering in headless Chromium CDP across Landing + Chapters `02`, `04`, `06`, `07`, `08`, `09`, `10` (form + settled valuation output), and `11` (`0` Streamlit/runtime exceptions).
   - Verified all Phase 04/07/08 dataset and model artifact SHA-256 checksums (`final_model.joblib`, `final_model_metadata.json`, `model_selection_lock.json`, `train.csv`, `validation.csv`, `test.csv`) remain bit-for-bit unchanged.
-- **Next Steps:** Phase 09 committed locally (`feat: complete phase 09 presentation-style streamlit application`); stop cleanly after Phase 09 with no automatic remote push.
+  - **Test Data Integrity Audit (Phase 09):** During Phase 09, the test dataset was not loaded into a DataFrame, analysed, used for inference, training, feature selection, or application decisions. The file was read only for a SHA-256 integrity verification to confirm that its contents remained unchanged.
+- **Next Steps:** Phase 09 committed locally (`e13c868`, `feat: complete phase 09 presentation-style streamlit application`) plus documentation audit clarification (`docs: clarify phase 09 test data integrity audit`); stop cleanly with no automatic remote push.
