@@ -11,6 +11,8 @@ import pandas as pd
 import streamlit as st
 
 from app.components.charts import (
+    build_top4_prediction_comparison_chart,
+    cached_comparison_registry,
     cached_integrity_status,
     cached_load_final_model,
     cached_reference_schema,
@@ -18,6 +20,9 @@ from app.components.charts import (
 from app.components.metric_cards import render_caution
 from cardekho.app_validation import (
     PredictionResult,
+    Top4ComparisonResult,
+    build_input_df_from_summary,
+    compare_top4_models,
     format_eur,
     get_models_for_brand,
     predict_vehicle_price,
@@ -195,12 +200,96 @@ def build_prediction_download_payload(result: PredictionResult) -> str:
     return json.dumps(payload, indent=2)
 
 
+def _format_signed_eur_diff(diff_eur: float) -> str:
+    """Format a signed EUR monetary difference cleanly without negative zero."""
+    if abs(diff_eur) < 0.005:
+        return format_eur(0.0, decimals=2)
+    formatted = format_eur(abs(diff_eur), decimals=2)
+    return f"+{formatted}" if diff_eur > 0 else f"-{formatted}"
+
+
+def build_top4_comparison_table(comparison: Top4ComparisonResult) -> pd.DataFrame:
+    """Format Top4ComparisonResult into the presentation comparison dataframe."""
+    rows: list[dict[str, str]] = []
+    for entry in comparison.entries:
+        if (
+            entry.is_available
+            and entry.abs_diff_eur is not None
+            and entry.pct_diff_vs_xgb is not None
+        ):
+            diff_eur_str = (
+                "Reference (€0.00)"
+                if entry.is_final_selected
+                else _format_signed_eur_diff(entry.abs_diff_eur)
+            )
+            diff_pct_str = "0.00%" if entry.is_final_selected else f"{entry.pct_diff_vs_xgb:+.2f}%"
+            status_str = entry.model_status
+        else:
+            diff_eur_str = "Unavailable"
+            diff_pct_str = "Unavailable"
+            status_str = f"{entry.model_status} (Unavailable)"
+
+        rows.append(
+            {
+                "Model": entry.display_name,
+                "Predicted Price (€)": entry.formatted_price_eur,
+                "Diff vs. XGBoost (€)": diff_eur_str,
+                "Diff vs. XGBoost (%)": diff_pct_str,
+                "Model Status": status_str,
+                "Explanation": entry.explanation,
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def _render_top4_comparison_section(result: PredictionResult) -> None:
+    """Render optional collapsed-by-default Compare Top 4 Models panel."""
+    with st.expander("Compare Top 4 Models", expanded=False):
+        st.info(
+            "**Final Selected Model: XGBoost (`P07-TUNED-XGB-T012`)** — All other candidates "
+            "below are benchmark models evaluated under their exact Phase 06/07 preprocessing "
+            "and `log1p`/`expm1` target inverse transformation rules."
+        )
+        try:
+            input_df = build_input_df_from_summary(result.input_summary)
+            registry = cached_comparison_registry()
+            comparison = compare_top4_models(result, input_df, registry)
+        except Exception as exc:  # noqa: BLE001
+            st.warning(f"Top 4 comparison could not be initialized cleanly: {exc}")
+            return
+
+        comp_df = build_top4_comparison_table(comparison)
+        st.dataframe(comp_df, use_container_width=True, hide_index=True)
+
+        st.plotly_chart(
+            build_top4_prediction_comparison_chart(comparison),
+            use_container_width=True,
+        )
+
+        for note in comparison.comparison_notes:
+            st.caption(note)
+
+        if comparison.unavailable_count > 0:
+            missing_entries = [e for e in comparison.entries if not e.is_available]
+            bullets = "\n".join(
+                f"- **{e.display_name} (`{e.experiment_id}`):** {e.unavailable_reason} "
+                f"*{e.requirements_note}*"
+                for e in missing_entries
+            )
+            st.warning(
+                "Some benchmark model families cannot generate live predictions here because "
+                "Phases 06–07 persisted benchmark metrics in `reports/` but froze only the "
+                "selected XGBoost pipeline (`models/final_model.joblib`). No model is retrained, "
+                "refitted, or approximated at runtime:\n" + bullets
+            )
+
+
 def _render_prediction_output(result: PredictionResult) -> None:
     """Render formatted EUR valuation result panel, cohort context, and disclaimers."""
     st.markdown(
         "<div class='prediction-result-panel'>"
         "<div class='chapter-eyebrow'>"
-        "Model-Estimated Valuation (P07-TUNED-XGB-T012 · EUR Display)"
+        "Model-Estimated Valuation (P07-TUNED-XGB-T012 · Final Selected Model · EUR Display)"
         "</div>"
         f"<div class='prediction-price'>{html.escape(result.formatted_price_eur)} "
         f"<span style='font-size:1.15rem; font-weight:600; color:#475569;'>"
@@ -232,6 +321,8 @@ def _render_prediction_output(result: PredictionResult) -> None:
             f"**Asking Price Comparison (`{format_eur(result.asking_price_eur, decimals=0)}`):** "
             f"Deviation = `{result.pct_deviation:+.2f}%` · Signal: **`{sig}`** — {sig_desc}."
         )
+
+    _render_top4_comparison_section(result)
 
     c1, c2 = st.columns(2)
     with c1:

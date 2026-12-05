@@ -13,16 +13,16 @@ def render() -> None:
     """Render Chapter 10."""
     render_chapter_header(
         get_chapter_meta(10),
-        "Interactive single-vehicle inference powered by the frozen P07-TUNED-XGB-T012 pipeline "
-        "(config_a_baseline + log1p target transformation), with dependent Brand-Model selection, "
-        "real-time validation, and EUR presentation conversion.",
+        "Interactive single-vehicle inference powered by the frozen XGBoost final model "
+        "(P07-TUNED-XGB-T012 · config_a_baseline + log1p), plus an optional Compare Top 4 Models "
+        "view alongside SVR (RBF), Random Forest, and CatBoost where validated artifacts exist.",
     )
 
     render_live_prediction_section()
 
     render_takeaway(
-        "Live valuation passes the exact 11 raw approved predictors directly into the verified "
-        "final_model.joblib pipeline, executing inference in native model space and converting the "
-        f"point estimate once to EUR at the presentation boundary ({EXCHANGE_RATE_DISCLOSURE}).",
-        source_ref="Phase 07 & Phase 09 · models/final_model.joblib, src/cardekho/app_validation.py & src/cardekho/currency.py",
+        "Live valuation runs first through the verified final_model.joblib XGBoost pipeline so the core "
+        "estimate remains instant. Expanding Compare Top 4 Models evaluates any validated benchmark pipelines "
+        f"under identical schema rules without retraining, converting outputs once to EUR ({EXCHANGE_RATE_DISCLOSURE}).",
+        source_ref="Phase 07 & Phase 09 · models/final_model.joblib, src/cardekho/app_data.py, src/cardekho/app_validation.py & src/cardekho/currency.py",
     )

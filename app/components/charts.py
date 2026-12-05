@@ -13,13 +13,16 @@ from plotly.subplots import make_subplots
 
 from cardekho.app_data import (
     ArtifactIntegrityReport,
+    LoadedComparisonArtifact,
     get_figure_path,
     load_approved_report_csv,
     load_approved_report_md,
+    load_comparison_model_registry,
     load_final_model_verified,
     load_reference_schema,
     verify_artifact_integrity,
 )
+from cardekho.app_validation import Top4ComparisonResult
 from cardekho.currency import (
     convert_inr_columns_to_eur,
     convert_inr_series_to_eur,
@@ -62,6 +65,12 @@ def _apply_editorial_layout(fig: go.Figure, *, title: str, height: int = 400) ->
 def cached_load_final_model() -> tuple[Any, dict[str, Any], ArtifactIntegrityReport]:
     """Load and SHA-256 verify ``models/final_model.joblib`` once per app session."""
     return load_final_model_verified()
+
+
+@st.cache_resource(show_spinner=False)
+def cached_comparison_registry() -> tuple[LoadedComparisonArtifact, ...]:
+    """Load read-only Top 4 comparison artifacts (non-retraining, zero test.csv access)."""
+    return load_comparison_model_registry()
 
 
 @st.cache_data(show_spinner=False)
@@ -1000,4 +1009,150 @@ def build_brand_resale_chart(brand_df: pd.DataFrame) -> go.Figure:
         fig,
         title="Observed vs. Matched-Spec Brand Price Comparison in EUR (11 Mainstream Brands)",
         height=440,
+    )
+
+
+def build_top4_prediction_comparison_chart(comparison: Top4ComparisonResult) -> go.Figure:
+    """Horizontal EUR bar chart comparing live Top 4 model predictions anchored to XGBoost."""
+    entries = list(reversed(comparison.entries))
+    y_labels = [
+        f"{e.display_name} (Final)" if e.is_final_selected else e.display_name for e in entries
+    ]
+    x_vals = [
+        (
+            float(e.predicted_price_eur)
+            if e.is_available and e.predicted_price_eur is not None
+            else 0.0
+        )
+        for e in entries
+    ]
+    colors = [
+        PALETTE_TEAL if e.is_final_selected else (PALETTE_PRIMARY if e.is_available else "#CBD5E1")
+        for e in entries
+    ]
+    bar_text = [
+        (
+            f"{e.formatted_price_eur} (Final)"
+            if e.is_final_selected
+            else (
+                f"{e.formatted_price_eur} ({e.pct_diff_vs_xgb:+.1f}%)"
+                if e.is_available and e.pct_diff_vs_xgb is not None
+                else "Unavailable (missing artifact)"
+            )
+        )
+        for e in entries
+    ]
+    customdata = [
+        [
+            e.model_status,
+            e.experiment_id,
+            e.preprocessing_mode,
+            e.formatted_price_eur,
+        ]
+        for e in entries
+    ]
+
+    fig = go.Figure(
+        data=[
+            go.Bar(
+                y=y_labels,
+                x=x_vals,
+                orientation="h",
+                marker_color=colors,
+                text=bar_text,
+                textposition="outside",
+                customdata=customdata,
+                hovertemplate=(
+                    "<b>%{y}</b><br>"
+                    "Status: %{customdata[0]}<br>"
+                    "Experiment: %{customdata[1]} (%{customdata[2]})<br>"
+                    "Predicted Price (EUR): %{customdata[3]}<extra></extra>"
+                ),
+            )
+        ]
+    )
+    xgb_eur = float(comparison.xgb_predicted_price_eur)
+    fig.add_vline(
+        x=xgb_eur,
+        line_dash="dash",
+        line_color=PALETTE_ROSE,
+        annotation_text=f"XGBoost Final: {format_eur(xgb_eur, decimals=0)}",
+        annotation_position="bottom right",
+    )
+    max_x = max([xgb_eur, *x_vals], default=xgb_eur)
+    fig.update_xaxes(title_text="Predicted Selling Price (EUR)", range=[0, max_x * 1.32])
+    return _apply_editorial_layout(
+        fig,
+        title="Compare Top 4 Model Families: Live Single-Vehicle Prediction (EUR)",
+        height=320,
+    )
+
+
+def build_top4_phase06_comparison_chart(val_df: pd.DataFrame) -> go.Figure:
+    """Compare best Phase 06 CV MAE vs Validation Holdout MAE (EUR) across the Top 4 families."""
+    top4_ids = (
+        "P06-26-XGB-RARE-LOG1P",
+        "P06-25-XGB-BASE-LOG1P",
+        "P06-14-SVR-ROBUST-LOG1P",
+        "P06-20-RF-BASE-LOG1P",
+        "P06-31-CAT-NATIVE-LOG1P",
+    )
+    sub = val_df.loc[val_df["experiment_id"].isin(top4_ids)].copy()
+    sub = convert_inr_columns_to_eur(
+        sub,
+        {
+            "cv_mae_mean": "cv_mae_mean_eur",
+            "val_mae": "val_mae_eur",
+            "val_rmse": "val_rmse_eur",
+        },
+    )
+    sub = sub.sort_values("cv_mae_mean_eur", ascending=True)
+    labels = [f"{r['model_family']}<br>({r['experiment_id']})" for _, r in sub.iterrows()]
+
+    fig = go.Figure()
+    fig.add_trace(
+        go.Bar(
+            x=labels,
+            y=sub["cv_mae_mean_eur"],
+            name="5-Fold Train CV MAE (EUR · train.csv)",
+            marker_color=PALETTE_TEAL,
+            text=[format_eur(v, decimals=2) for v in sub["cv_mae_mean_eur"]],
+            textposition="outside",
+            customdata=sub[["cv_r2_mean", "cv_mdape_mean"]],
+            hovertemplate=(
+                "<b>%{x}</b><br>"
+                "5-Fold CV MAE: €%{y:,.2f}<br>"
+                "CV R²: %{customdata[0]:.4f}<br>"
+                "CV MdAPE: %{customdata[1]:.2f}%<extra></extra>"
+            ),
+        )
+    )
+    fig.add_trace(
+        go.Bar(
+            x=labels,
+            y=sub["val_mae_eur"],
+            name="Validation Holdout MAE (EUR · validation.csv)",
+            marker_color=PALETTE_PRIMARY,
+            text=[format_eur(v, decimals=2) for v in sub["val_mae_eur"]],
+            textposition="outside",
+            customdata=sub[["val_r2", "val_mdape", "mae_rel_gap_pct"]],
+            hovertemplate=(
+                "<b>%{x}</b><br>"
+                "Validation MAE: €%{y:,.2f}<br>"
+                "Val R²: %{customdata[0]:.4f}<br>"
+                "Val MdAPE: %{customdata[1]:.2f}%<br>"
+                "CV->Val Gap: +%{customdata[2]:.2f}%<extra></extra>"
+            ),
+        )
+    )
+    max_y = (
+        float(sub[["cv_mae_mean_eur", "val_mae_eur"]].to_numpy().max()) if not sub.empty else 1200.0
+    )
+    fig.update_layout(barmode="group")
+    fig.update_yaxes(title_text="MAE (EUR) — Lower is Better", range=[0, max_y * 1.24])
+    fig.update_xaxes(title_text="Top 4 Shortlisted Model Families (Phase 06 Best Configurations)")
+    return _apply_editorial_layout(
+        fig,
+        title="Top 4 Leading Families: 5-Fold Train CV MAE vs. Validation Holdout MAE (EUR)",
+        height=430,
     )

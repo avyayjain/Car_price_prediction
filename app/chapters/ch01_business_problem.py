@@ -111,7 +111,7 @@ def render() -> None:
             {
                 "ID": "RQ2 / H2",
                 "Focus": "Model Family",
-                "Question & Hypothesis": "Do gradient-boosted trees (XGBoost, CatBoost) beat linear, SVR, and single-tree baselines?",
+                "Question & Hypothesis": "Do the Top 4 non-linear families (XGBoost, SVR RBF, Random Forest, CatBoost) beat linear, dummy, and single-tree baselines?",
             },
             {
                 "ID": "RQ3 / H3",
@@ -138,8 +138,8 @@ def render() -> None:
     st.dataframe(rq_df, use_container_width=True, hide_index=True)
 
     render_takeaway(
-        "Separating the supervised price-prediction goal from the two secondary analytical "
-        "objectives keeps modeling disciplined while delivering transparent EUR decision support "
-        "across both individual vehicles and market segments.",
+        "Separating supervised price prediction—ultimately comparing four leading non-linear model families "
+        "(XGBoost, SVR RBF, Random Forest, and CatBoost)—from secondary market intelligence keeps modeling "
+        "disciplined while delivering transparent EUR decision support.",
         source_ref="Phase 01 · docs/RESEARCH_QUESTIONS_AND_HYPOTHESES.md & reports/dataset_suitability_report.md",
     )

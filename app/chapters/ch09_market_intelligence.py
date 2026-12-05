@@ -344,7 +344,8 @@ def render() -> None:
 
     render_takeaway(
         "Unsupervised clustering cleanly segments budget, diesel-utility, and luxury-automatic cohorts "
-        "without target leakage, while matched brand checks and out-of-sample ±15% bands provide "
+        "without target leakage, while matched brand checks and out-of-sample ±15% bands powered by the "
+        "selected XGBoost model (chosen ahead of SVR RBF, Random Forest, and CatBoost) provide "
         "principled—strictly non-causal—EUR resale screening context.",
         source_ref="Phase 08 · reports/clustering_report.md, age_price_report.md, brand_resale_report.md & market_pricing_report.md",
     )

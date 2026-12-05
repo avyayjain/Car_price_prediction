@@ -66,10 +66,10 @@ def render_landing() -> None:
                 note="14 raw columns · 31 canonical brands · 120 models",
             ),
             MetricCardSpec(
-                label="Model Selection Pool",
-                value="33 + 130",
+                label="Model Selection Funnel",
+                value="7 -> Top 4",
                 scope="5-Fold CV",
-                note="33 Phase 06 experiments across 7 families + 130 Optuna trials",
+                note="XGBoost, SVR (RBF), Random Forest & CatBoost (33 P06 + 130 Optuna runs)",
             ),
             MetricCardSpec(
                 label="Final Test MAE",
@@ -105,10 +105,12 @@ def render_landing() -> None:
             EUR). Informal manual quotes routinely misprice vehicles because age, odometer wear,
             engine power, fuel type, transmission, and brand prestige interact non-linearly.
 
-            This application walks step by step through the **entire lifecycle** of building,
-            validating, explaining, and deploying a leakage-safe valuation system—from raw Kaggle
-            data audit through Optuna optimization, SHAP attribution, unsupervised market clustering,
-            and live single-vehicle estimation.
+            This application walks step by step through the **entire lifecycle** of narrowing seven
+            candidate algorithms down to four leading non-linear contenders—**XGBoost**, **SVR (RBF)**,
+            **Random Forest**, and **CatBoost**—tuning the tree-ensemble shortlist with Optuna,
+            locking **XGBoost (`P07-TUNED-XGB-T012`)** before a single test check, and surfacing
+            SHAP explainability, market segmentation, and live Chapter 10 valuation with an optional
+            Top 4 comparison view.
             """
         )
 

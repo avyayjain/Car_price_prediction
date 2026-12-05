@@ -10,6 +10,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+import joblib
 import numpy as np
 import pandas as pd
 import pytest
@@ -19,6 +20,8 @@ from app.components.charts import (
     build_cv_benchmark_chart,
     build_optuna_history_chart,
     build_price_distribution_chart,
+    build_top4_phase06_comparison_chart,
+    build_top4_prediction_comparison_chart,
 )
 from app.components.navigation import (
     MAX_CHAPTER_INDEX,
@@ -40,10 +43,14 @@ from app.components.navigation import (
 from app.components.prediction_form import (
     DEFAULT_ASKING_PRICE_EUR,
     build_prediction_download_payload,
+    build_top4_comparison_table,
     init_prediction_state,
     reset_prediction_state,
     sync_brand_model_state,
 )
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVR
 from streamlit.testing.v1 import AppTest
 
 from cardekho.app_data import (
@@ -56,6 +63,7 @@ from cardekho.app_data import (
     compute_file_sha256,
     get_figure_path,
     load_approved_report_csv,
+    load_comparison_model_registry,
     load_final_model_verified,
     load_reference_schema,
     verify_artifact_integrity,
@@ -63,11 +71,14 @@ from cardekho.app_data import (
 from cardekho.app_validation import (
     APPROVED_PREDICTOR_COLUMNS,
     PredictionResult,
+    Top4ComparisonResult,
+    build_input_df_from_summary,
+    compare_top4_models,
     predict_vehicle_price,
     resolve_brand_model_selection,
     validate_vehicle_inputs,
 )
-from cardekho.cleaning_rules import DOMAIN_FEATURE_COLUMNS
+from cardekho.cleaning_rules import CATEGORICAL_DOMAIN_COLUMNS, DOMAIN_FEATURE_COLUMNS
 from cardekho.currency import (
     CURRENCY_CONFIG,
     EXCHANGE_RATE_DISCLOSURE,
@@ -81,6 +92,8 @@ from cardekho.currency import (
     format_inr_as_eur,
     format_inr_as_eur_compact,
 )
+from cardekho.model_registry import RANDOM_STATE, ModelExperimentSpec, _catboost_base_params
+from cardekho.modeling import build_model_pipeline
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -719,3 +732,367 @@ def test_streamlit_apptest_persistent_header_presentation_and_explore() -> None:
     at.button(key="_exit_focus_btn").click().run()
     assert not at.exception
     assert at.session_state[NAV_FOCUS_KEY] is False
+
+
+def _synthetic_training_frame() -> tuple[pd.DataFrame, pd.Series]:
+    """Return tiny synthetic 18-row DataFrame strictly for unit-testing comparison pipelines."""
+    rows: list[dict[str, Any]] = []
+    targets: list[float] = []
+    specs = [
+        (
+            "Maruti",
+            "Swift",
+            3,
+            25_000,
+            "Dealer",
+            "Petrol",
+            "Manual",
+            21.2,
+            1197,
+            81.8,
+            5,
+            620_000.0,
+        ),
+        (
+            "Maruti",
+            "Swift",
+            6,
+            62_000,
+            "Individual",
+            "Petrol",
+            "Manual",
+            20.4,
+            1197,
+            81.8,
+            5,
+            450_000.0,
+        ),
+        (
+            "Hyundai",
+            "Creta",
+            4,
+            42_000,
+            "Dealer",
+            "Diesel",
+            "Automatic",
+            17.5,
+            1493,
+            113.4,
+            5,
+            1_150_000.0,
+        ),
+        (
+            "Hyundai",
+            "i20",
+            5,
+            48_000,
+            "Individual",
+            "Petrol",
+            "Manual",
+            18.6,
+            1197,
+            82.0,
+            5,
+            590_000.0,
+        ),
+        (
+            "Honda",
+            "City",
+            5,
+            52_000,
+            "Dealer",
+            "Petrol",
+            "Automatic",
+            18.0,
+            1497,
+            117.3,
+            5,
+            840_000.0,
+        ),
+        (
+            "BMW",
+            "3",
+            3,
+            28_000,
+            "Dealer",
+            "Diesel",
+            "Automatic",
+            16.5,
+            1995,
+            188.0,
+            5,
+            2_850_000.0,
+        ),
+    ]
+    for mult in (1.0, 0.94, 1.07):
+        for b, m, age, km, sel, fuel, trn, mil, eng, pwr, seats, y in specs:
+            rows.append(
+                {
+                    "brand": b,
+                    "model": m,
+                    "vehicle_age": int(age),
+                    "km_driven": int(km * mult),
+                    "seller_type": sel,
+                    "fuel_type": fuel,
+                    "transmission_type": trn,
+                    "mileage": float(mil),
+                    "engine": int(eng),
+                    "max_power": float(pwr),
+                    "seats": int(seats),
+                }
+            )
+            targets.append(float(y * (1.0 / mult)))
+    return pd.DataFrame(rows, columns=list(APPROVED_PREDICTOR_COLUMNS)), pd.Series(targets)
+
+
+def _fit_tiny_top4_comparison_dir(comp_dir: Path) -> None:
+    """Persist validated SVR, RF, and CatBoost benchmark pipelines in a temp dir."""
+    comp_dir.mkdir(parents=True, exist_ok=True)
+    x_syn, y_syn = _synthetic_training_frame()
+
+    svr_spec = ModelExperimentSpec(
+        experiment_id="P06-14-SVR-ROBUST-LOG1P",
+        model_family="SVR",
+        model_variant="SVR(rbf,C=10)",
+        preprocessing_mode="config_c_robust",
+        target_transform="log1p",
+        estimator_params=(("kernel", "rbf"), ("C", 10.0), ("gamma", "scale"), ("epsilon", 0.05)),
+        rationale="Synthetic test SVR",
+    )
+    rf_spec = ModelExperimentSpec(
+        experiment_id="P07-TUNED-RF-T023",
+        model_family="RandomForestRegressor",
+        model_variant="RF(n=5)",
+        preprocessing_mode="config_a_baseline",
+        target_transform="log1p",
+        estimator_params=(("n_estimators", 5), ("max_depth", 8), ("random_state", RANDOM_STATE)),
+        rationale="Synthetic test RF",
+    )
+    cat_spec = ModelExperimentSpec(
+        experiment_id="P07-TUNED-CAT-T022",
+        model_family="CatBoostRegressor",
+        model_variant="CatBoost(iter=5)",
+        preprocessing_mode="native_catboost_base",
+        target_transform="log1p",
+        estimator_params=_catboost_base_params(
+            iterations=5,
+            learning_rate=0.1,
+            depth=4,
+            cat_features=CATEGORICAL_DOMAIN_COLUMNS,
+        ),
+        rationale="Synthetic test CatBoost",
+    )
+
+    for fname, spec in (
+        ("svr_rbf.joblib", svr_spec),
+        ("random_forest.joblib", rf_spec),
+        ("catboost.joblib", cat_spec),
+    ):
+        pipe = build_model_pipeline(spec)
+        pipe.fit(x_syn, y_syn)
+        out_path = comp_dir / fname
+        joblib.dump(pipe, out_path)
+        meta_path = out_path.with_name(f"{out_path.stem}_metadata.json")
+        meta_path.write_text(
+            json.dumps(
+                {
+                    "experiment_id": spec.experiment_id,
+                    "preprocessing_mode": spec.preprocessing_mode,
+                    "target_transform": spec.target_transform,
+                    "test_set_accessed": False,
+                }
+            ),
+            encoding="utf-8",
+        )
+
+
+def test_top4_comparison_with_all_four_validated_artifacts(tmp_path: Path) -> None:
+    """Verify Top 4 live comparison, preprocessing, log1p/expm1, EUR diff & chart."""
+    comp_dir = tmp_path / "comparison"
+    _fit_tiny_top4_comparison_dir(comp_dir)
+
+    schema = load_reference_schema(REPO_ROOT)
+    val_res = validate_vehicle_inputs(_valid_synthetic_payload(), schema)
+    assert val_res.is_valid
+    assert val_res.cleaned_df is not None
+
+    xgb_model, _, _ = load_final_model_verified(REPO_ROOT)
+    xgb_result = predict_vehicle_price(xgb_model, val_res.cleaned_df)
+    input_df = build_input_df_from_summary(xgb_result.input_summary)
+    assert list(input_df.columns) == list(APPROVED_PREDICTOR_COLUMNS)
+
+    registry = load_comparison_model_registry(REPO_ROOT, comparison_dir_override=comp_dir)
+    assert len(registry) == 4
+    assert all(item.is_available for item in registry)
+
+    comparison = compare_top4_models(xgb_result, input_df, registry)
+    assert isinstance(comparison, Top4ComparisonResult)
+    assert comparison.available_count == 4
+    assert comparison.unavailable_count == 0
+    assert [e.display_name for e in comparison.entries] == [
+        "XGBoost",
+        "SVR (RBF)",
+        "Random Forest",
+        "CatBoost",
+    ]
+
+    xgb_entry = comparison.entries[0]
+    assert xgb_entry.is_final_selected is True
+    assert xgb_entry.model_status == "Final selected model"
+    assert xgb_entry.predicted_price_inr == pytest.approx(xgb_result.predicted_price_inr)
+    assert xgb_entry.predicted_price_eur == pytest.approx(xgb_result.predicted_price_eur)
+    assert xgb_entry.abs_diff_eur == 0.0
+    assert xgb_entry.pct_diff_vs_xgb == 0.0
+
+    # Verify each benchmark model applied exact log1p/expm1 inverse transform and single EUR step
+    for item, entry in zip(registry[1:], comparison.entries[1:], strict=True):
+        assert entry.is_available
+        assert entry.is_final_selected is False
+        assert entry.model_status == "Benchmark candidate"
+        assert item.estimator is not None
+        log_pred = float(item.estimator.regressor_.predict(input_df)[0])
+        expected_inr = float(np.expm1(log_pred))
+        expected_eur = expected_inr / CURRENCY_CONFIG.inr_per_eur
+        expected_abs_diff = expected_eur - xgb_result.predicted_price_eur
+        expected_pct_diff = (expected_abs_diff / xgb_result.predicted_price_eur) * 100.0
+
+        assert entry.predicted_price_inr == pytest.approx(expected_inr)
+        assert entry.predicted_price_eur == pytest.approx(expected_eur)
+        assert entry.abs_diff_eur == pytest.approx(expected_abs_diff)
+        assert entry.pct_diff_vs_xgb == pytest.approx(expected_pct_diff)
+
+    table_df = build_top4_comparison_table(comparison)
+    assert list(table_df["Model"]) == ["XGBoost", "SVR (RBF)", "Random Forest", "CatBoost"]
+    assert table_df.loc[0, "Model Status"] == "Final selected model"
+    assert table_df.loc[0, "Diff vs. XGBoost (%)"] == "0.00%"
+    assert not (table_df["Predicted Price (€)"] == "Unavailable").any()
+
+    chart_json = build_top4_prediction_comparison_chart(comparison).to_json()
+    assert "\u20b9" not in chart_json
+    assert "EUR" in chart_json
+    assert "XGBoost (Final)" in chart_json
+
+
+def test_top4_comparison_handles_unavailable_invalid_and_test_paths(tmp_path: Path) -> None:
+    """Verify missing/invalid comparison artifacts degrade cleanly without faking or test.csv."""
+    schema = load_reference_schema(REPO_ROOT)
+    val_res = validate_vehicle_inputs(_valid_synthetic_payload(), schema)
+    assert val_res.cleaned_df is not None
+
+    xgb_model, _, _ = load_final_model_verified(REPO_ROOT)
+    xgb_result = predict_vehicle_price(xgb_model, val_res.cleaned_df)
+    input_df = build_input_df_from_summary(xgb_result.input_summary)
+
+    # 1. Live repository currently freezes XGBoost only -> benchmark models must report Unavailable
+    live_reg = load_comparison_model_registry(REPO_ROOT)
+    live_comp = compare_top4_models(xgb_result, input_df, live_reg)
+    assert live_comp.available_count == 1
+    assert live_comp.unavailable_count == 3
+    assert live_comp.entries[0].is_available is True
+    assert live_comp.entries[0].predicted_price_eur == pytest.approx(xgb_result.predicted_price_eur)
+    for entry in live_comp.entries[1:]:
+        assert entry.is_available is False
+        assert entry.formatted_price_eur == "Unavailable"
+        assert entry.unavailable_reason is not None
+        assert entry.requirements_note is not None
+
+    # 2. Partial availability: only SVR exists and validates; RF + CatBoost remain Unavailable
+    partial_dir = tmp_path / "partial"
+    _fit_tiny_top4_comparison_dir(partial_dir)
+    (partial_dir / "random_forest.joblib").unlink()
+    (partial_dir / "catboost.joblib").unlink()
+    partial_reg = load_comparison_model_registry(REPO_ROOT, comparison_dir_override=partial_dir)
+    partial_comp = compare_top4_models(xgb_result, input_df, partial_reg)
+    assert partial_comp.available_count == 2
+    assert partial_comp.unavailable_count == 2
+    assert partial_comp.entries[1].display_name == "SVR (RBF)"
+    assert partial_comp.entries[1].is_available is True
+
+    # 3. Wrong preprocessing / missing log1p wrapper must be rejected safely
+    bad_svr = Pipeline(steps=[("scaler", StandardScaler()), ("svr", SVR(kernel="rbf"))])
+    bad_svr_path = partial_dir / "svr_rbf.joblib"
+    joblib.dump(bad_svr, bad_svr_path)
+    rejected_reg = load_comparison_model_registry(REPO_ROOT, comparison_dir_override=partial_dir)
+    assert rejected_reg[1].is_available is False
+    assert rejected_reg[1].unavailable_reason is not None
+
+    # 4. Unsafe test_set_accessed metadata flag must be rejected
+    full_dir = tmp_path / "unsafe_meta"
+    _fit_tiny_top4_comparison_dir(full_dir)
+    (full_dir / "random_forest_metadata.json").write_text(
+        json.dumps(
+            {
+                "preprocessing_mode": "config_a_baseline",
+                "target_transform": "log1p",
+                "test_set_accessed": True,
+            }
+        ),
+        encoding="utf-8",
+    )
+    unsafe_reg = load_comparison_model_registry(REPO_ROOT, comparison_dir_override=full_dir)
+    assert unsafe_reg[2].is_available is False
+    assert "test.csv" in str(unsafe_reg[2].unavailable_reason)
+
+    # 5. Blocking test.csv path overrides
+    with pytest.raises(PermissionError):
+        load_comparison_model_registry(
+            REPO_ROOT,
+            artifact_paths_override={"svr": REPO_ROOT / "data" / "processed" / "test.csv"},
+        )
+
+
+def test_top4_storytelling_claims_and_apptest_chapters() -> None:
+    """Verify Top 4 narrative, excluded-models story, and EUR charts across Presentation/Explore."""
+    val_df = load_approved_report_csv("validation_model_comparison.csv", project_root=REPO_ROOT)
+    top4_chart_json = build_top4_phase06_comparison_chart(val_df).to_json()
+    assert "\u20b9" not in top4_chart_json
+    assert "EUR" in top4_chart_json
+    assert "SVR" in top4_chart_json
+    assert "RandomForestRegressor" in top4_chart_json
+
+    app_path = str(REPO_ROOT / "app" / "Home.py")
+    at = AppTest.from_file(app_path, default_timeout=30)
+    at.run()
+    assert not at.exception
+
+    # Chapter 06 check via Explore mode
+    at.sidebar.radio(key="_widget_nav_mode").set_value(MODE_EXPLORE).run()
+    at.sidebar.radio(key="_widget_explore_chapter").set_value("06 · Model Benchmark").run()
+    assert not at.exception
+    ch06_text = _collect_rendered_ui_text(at)
+    assert "\u20b9" not in ch06_text
+    assert "Other Models Tested and Why They Were Excluded" in ch06_text
+    assert "DummyRegressor" in ch06_text
+    assert "LinearRegression" in ch06_text
+    assert "377" in ch06_text
+    assert "DecisionTreeRegressor" in ch06_text
+    assert "XGBoost" in ch06_text and "SVR" in ch06_text
+    assert "Random Forest" in ch06_text and "CatBoost" in ch06_text
+
+    # Chapter 07 check: Optuna 3-family shortlist, SVR 0 trials, candid XGBoost rationale
+    at.sidebar.radio(key="_widget_explore_chapter").set_value("07 · Tuning & Test").run()
+    assert not at.exception
+    ch07_text = _collect_rendered_ui_text(at)
+    assert "\u20b9" not in ch07_text
+    assert "No Optuna trials were run for SVR" in ch07_text
+    assert "did not win every single validation metric" in ch07_text
+
+    # Chapter 10 check: fast primary XGBoost + Compare Top 4 Models expander
+    at.sidebar.radio(key="_widget_explore_chapter").set_value("10 · Live Predictor").run()
+    assert not at.exception
+    at.button(key="_run_predict_btn").click().run()
+    assert not at.exception
+    assert isinstance(at.session_state["pred_last_result"], PredictionResult)
+    ch10_text = _collect_rendered_ui_text(at)
+    assert "Final Selected Model: XGBoost" in ch10_text
+    assert "Compare Top 4 Models" in [exp.label for exp in at.expander]
+
+    # Chapter 11 check in Presentation mode: synthesis & trade-offs
+    at.sidebar.radio(key="_widget_nav_mode").set_value(MODE_PRESENTATION).run()
+    at.button(key="_nav_btn_11").click().run()
+    assert not at.exception
+    ch11_text = _collect_rendered_ui_text(at)
+    assert "\u20b9" not in ch11_text
+    assert "Trade-Offs: Accuracy, Computational Cost, Interpretability & Complexity" in ch11_text
+    assert "XGBoost" in ch11_text and "SVR" in ch11_text
+    assert "Random Forest" in ch11_text and "CatBoost" in ch11_text

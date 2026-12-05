@@ -10,6 +10,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from cardekho.app_data import LoadedComparisonArtifact
 from cardekho.cleaning_rules import DOMAIN_FEATURE_COLUMNS
 from cardekho.currency import (
     CURRENCY_CONFIG,
@@ -449,13 +450,215 @@ def predict_vehicle_price(
     )
 
 
+@dataclass(frozen=True)
+class Top4ComparisonEntry:
+    """Single row in the Chapter 10 Top 4 live comparison result."""
+
+    model_key: str
+    model_name: str
+    display_name: str
+    experiment_id: str
+    preprocessing_mode: str
+    target_transform: str
+    model_status: str
+    explanation: str
+    is_final_selected: bool
+    is_available: bool
+    predicted_price_inr: float | None = None
+    predicted_price_eur: float | None = None
+    formatted_price_eur: str = "Unavailable"
+    abs_diff_eur: float | None = None
+    pct_diff_vs_xgb: float | None = None
+    unavailable_reason: str | None = None
+    requirements_note: str | None = None
+
+
+@dataclass(frozen=True)
+class Top4ComparisonResult:
+    """Aggregate Top 4 live comparison result anchored to the locked XGBoost forecast."""
+
+    entries: tuple[Top4ComparisonEntry, ...]
+    xgb_predicted_price_eur: float
+    available_count: int
+    unavailable_count: int
+    comparison_notes: tuple[str, ...] = ()
+
+
+def build_input_df_from_summary(input_summary: Mapping[str, Any]) -> pd.DataFrame:
+    """Reconstruct a canonical 1-row DataFrame matching ``APPROVED_PREDICTOR_COLUMNS``."""
+    missing = [col for col in APPROVED_PREDICTOR_COLUMNS if col not in input_summary]
+    if missing:
+        raise ValueError(f"Input summary missing required column(s): {missing}")
+    ordered_row = {col: input_summary[col] for col in APPROVED_PREDICTOR_COLUMNS}
+    for cat_col in ("brand", "model", "seller_type", "fuel_type", "transmission_type"):
+        ordered_row[cat_col] = str(ordered_row[cat_col])
+    for int_col in ("vehicle_age", "km_driven", "engine", "seats"):
+        ordered_row[int_col] = int(ordered_row[int_col])
+    for float_col in ("mileage", "max_power"):
+        ordered_row[float_col] = float(ordered_row[float_col])
+    return pd.DataFrame([ordered_row], columns=list(APPROVED_PREDICTOR_COLUMNS))
+
+
+def compare_top4_models(
+    xgb_result: PredictionResult,
+    input_df: pd.DataFrame,
+    comparison_registry: Sequence[LoadedComparisonArtifact],
+) -> Top4ComparisonResult:
+    """Compare live predictions across validated Top 4 artifacts without altering XGBoost.
+
+    Any family without a validated serialized artifact is flagged explicitly as
+    ``Unavailable`` rather than approximated from benchmark metrics or XGBoost outputs.
+    """
+    if not isinstance(input_df, pd.DataFrame):
+        raise TypeError(f"Expected pandas DataFrame for comparison, got {type(input_df).__name__}.")
+    if len(input_df) != 1:
+        raise ValueError(f"Top 4 comparison expects exactly 1 row, got {len(input_df)} rows.")
+    if list(input_df.columns) != list(APPROVED_PREDICTOR_COLUMNS):
+        raise ValueError(
+            "Input DataFrame columns do not match the 11 approved predictors: "
+            f"{list(input_df.columns)} != {list(APPROVED_PREDICTOR_COLUMNS)}"
+        )
+
+    xgb_eur = float(xgb_result.predicted_price_eur)
+    xgb_inr = float(xgb_result.predicted_price_inr)
+    if not math.isfinite(xgb_eur) or xgb_eur <= 0.0:
+        raise ValueError(f"Locked XGBoost EUR prediction must be positive and finite: {xgb_eur!r}")
+
+    entries: list[Top4ComparisonEntry] = []
+    available_count = 0
+    unavailable_count = 0
+
+    for item in comparison_registry:
+        spec = item.spec
+        if spec.is_final_selected:
+            entries.append(
+                Top4ComparisonEntry(
+                    model_key=spec.model_key,
+                    model_name=spec.model_name,
+                    display_name=spec.display_name,
+                    experiment_id=spec.experiment_id,
+                    preprocessing_mode=spec.preprocessing_mode,
+                    target_transform=spec.target_transform,
+                    model_status=spec.model_status,
+                    explanation=spec.explanation,
+                    is_final_selected=True,
+                    is_available=True,
+                    predicted_price_inr=xgb_inr,
+                    predicted_price_eur=xgb_eur,
+                    formatted_price_eur=xgb_result.formatted_price_eur,
+                    abs_diff_eur=0.0,
+                    pct_diff_vs_xgb=0.0,
+                    unavailable_reason=None,
+                    requirements_note=spec.requirements_note,
+                )
+            )
+            available_count += 1
+            continue
+
+        if not item.is_available or item.estimator is None:
+            entries.append(
+                Top4ComparisonEntry(
+                    model_key=spec.model_key,
+                    model_name=spec.model_name,
+                    display_name=spec.display_name,
+                    experiment_id=spec.experiment_id,
+                    preprocessing_mode=spec.preprocessing_mode,
+                    target_transform=spec.target_transform,
+                    model_status=spec.model_status,
+                    explanation=spec.explanation,
+                    is_final_selected=False,
+                    is_available=False,
+                    formatted_price_eur="Unavailable",
+                    unavailable_reason=(
+                        item.unavailable_reason
+                        or f"Validated artifact missing at {spec.default_rel_path.as_posix()}."
+                    ),
+                    requirements_note=spec.requirements_note,
+                )
+            )
+            unavailable_count += 1
+            continue
+
+        try:
+            raw_preds = np.asarray(item.estimator.predict(input_df), dtype=np.float64)
+            if raw_preds.shape != (1,):
+                raise ValueError(f"Expected 1 scalar prediction, got shape {raw_preds.shape}.")
+            pred_inr = float(raw_preds[0])
+            if not math.isfinite(pred_inr) or pred_inr <= 0.0:
+                raise ValueError(f"Benchmark model produced invalid INR forecast: {pred_inr!r}.")
+            pred_eur = convert_inr_to_eur(pred_inr)
+            abs_diff_eur = float(pred_eur - xgb_eur)
+            pct_diff_vs_xgb = float(((pred_eur - xgb_eur) / xgb_eur) * 100.0)
+            entries.append(
+                Top4ComparisonEntry(
+                    model_key=spec.model_key,
+                    model_name=spec.model_name,
+                    display_name=spec.display_name,
+                    experiment_id=spec.experiment_id,
+                    preprocessing_mode=spec.preprocessing_mode,
+                    target_transform=spec.target_transform,
+                    model_status=spec.model_status,
+                    explanation=spec.explanation,
+                    is_final_selected=False,
+                    is_available=True,
+                    predicted_price_inr=pred_inr,
+                    predicted_price_eur=pred_eur,
+                    formatted_price_eur=format_eur(pred_eur, decimals=0),
+                    abs_diff_eur=abs_diff_eur,
+                    pct_diff_vs_xgb=pct_diff_vs_xgb,
+                    unavailable_reason=None,
+                    requirements_note=spec.requirements_note,
+                )
+            )
+            available_count += 1
+        except Exception as exc:  # noqa: BLE001
+            entries.append(
+                Top4ComparisonEntry(
+                    model_key=spec.model_key,
+                    model_name=spec.model_name,
+                    display_name=spec.display_name,
+                    experiment_id=spec.experiment_id,
+                    preprocessing_mode=spec.preprocessing_mode,
+                    target_transform=spec.target_transform,
+                    model_status=spec.model_status,
+                    explanation=spec.explanation,
+                    is_final_selected=False,
+                    is_available=False,
+                    formatted_price_eur="Unavailable",
+                    unavailable_reason=f"Benchmark inference failed safely: {exc}",
+                    requirements_note=spec.requirements_note,
+                )
+            )
+            unavailable_count += 1
+
+    notes = (
+        "All available predictions are executed in native INR space through each model's "
+        "exact validated preprocessing and log1p/expm1 inverse transform, then converted once "
+        f"to EUR ({CURRENCY_CONFIG.rate_label}).",
+        "Differences arise from structural inductive biases: sequential residual gradient boosting "
+        "(XGBoost & CatBoost), smooth margin-kernel interpolation in scaled space (SVR RBF), "
+        "and variance-reducing bootstrap tree averaging (Random Forest).",
+    )
+    return Top4ComparisonResult(
+        entries=tuple(entries),
+        xgb_predicted_price_eur=xgb_eur,
+        available_count=available_count,
+        unavailable_count=unavailable_count,
+        comparison_notes=notes,
+    )
+
+
 __all__ = [
     "AGE_BAND_MDAPE_REFERENCE",
     "APPROVED_PREDICTOR_COLUMNS",
     "CURRENCY_CONFIG",
     "PredictionResult",
+    "Top4ComparisonEntry",
+    "Top4ComparisonResult",
     "VALID_SEAT_COUNTS",
     "ValidationResult",
+    "build_input_df_from_summary",
+    "compare_top4_models",
     "compute_asking_price_signal",
     "convert_eur_to_inr",
     "convert_inr_to_eur",

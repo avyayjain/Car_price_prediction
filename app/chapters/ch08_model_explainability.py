@@ -210,6 +210,8 @@ def render() -> None:
     render_takeaway(
         "Across SHAP, permutation importance, and group ablation, powertrain capacity (max_power, "
         "engine) and ownership usage (vehicle_age, km_driven) dominate model behavior, while "
-        "vehicle identity (model, brand) and transmission add crucial conditional adjustments.",
+        "vehicle identity (model, brand) and transmission add crucial conditional adjustments—showing "
+        "why sequential tree splits in XGBoost outperformed smooth-kernel SVR (RBF), parallel bagged "
+        "Random Forest averages, and slower CatBoost variants on validation MAE.",
         source_ref="Phase 08 · reports/shap_explanation_report.md & reports/feature_ablation_report.md",
     )

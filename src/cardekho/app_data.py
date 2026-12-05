@@ -11,6 +11,8 @@ from typing import Any
 
 import joblib
 import pandas as pd
+from sklearn.compose import ColumnTransformer, TransformedTargetRegressor
+from sklearn.pipeline import Pipeline
 
 from cardekho.cleaning_rules import DOMAIN_FEATURE_COLUMNS
 from cardekho.logging_config import get_logger
@@ -21,6 +23,7 @@ from cardekho.model_artifacts import (
     load_selection_lock,
     verify_final_metadata,
 )
+from cardekho.modeling import NativeCategoricalPreprocessor
 from cardekho.utils import get_project_root, load_json, save_json
 
 logger = get_logger(__name__)
@@ -659,3 +662,383 @@ def get_metadata_metric_snapshot(metadata: Mapping[str, Any]) -> dict[str, dict[
         "validation": dict(metadata.get("validation_metrics", {})),
         "test": dict(metadata.get("final_test_metrics", {})),
     }
+
+
+COMPARISON_MODELS_SUBDIR = Path("models") / "comparison"
+
+
+@dataclass(frozen=True)
+class ComparisonModelSpec:
+    """Static governance specification for each of the Top 4 project model families."""
+
+    model_key: str
+    model_name: str
+    display_name: str
+    experiment_id: str
+    model_family: str
+    preprocessing_mode: str
+    target_transform: str
+    model_status: str
+    explanation: str
+    is_final_selected: bool
+    default_rel_path: Path
+    requirements_note: str
+
+
+COMPARISON_MODEL_SPECS: tuple[ComparisonModelSpec, ...] = (
+    ComparisonModelSpec(
+        model_key="xgboost",
+        model_name="XGBoost",
+        display_name="XGBoost",
+        experiment_id=EXPECTED_EXPERIMENT_ID,
+        model_family="XGBRegressor",
+        preprocessing_mode="config_a_baseline",
+        target_transform="log1p",
+        model_status="Final selected model",
+        explanation="Primary recommendation",
+        is_final_selected=True,
+        default_rel_path=Path("models") / FINAL_MODEL_FILENAME,
+        requirements_note=(
+            "Verified frozen models/final_model.joblib + final_model_metadata.json + "
+            "model_selection_lock.json (config_a_baseline + TransformedTargetRegressor "
+            "log1p/expm1)."
+        ),
+    ),
+    ComparisonModelSpec(
+        model_key="svr",
+        model_name="SVR",
+        display_name="SVR (RBF)",
+        experiment_id="P06-14-SVR-ROBUST-LOG1P",
+        model_family="SVR",
+        preprocessing_mode="config_c_robust",
+        target_transform="log1p",
+        model_status="Benchmark candidate",
+        explanation="Strong CV performance",
+        is_final_selected=False,
+        default_rel_path=COMPARISON_MODELS_SUBDIR / "svr_rbf.joblib",
+        requirements_note=(
+            "Requires a validated serialized Pipeline bundle at "
+            "models/comparison/svr_rbf.joblib combining config_c_robust "
+            "(RobustScaler + OneHotEncoder over the 11 DOMAIN_FEATURE_COLUMNS) with "
+            "TransformedTargetRegressor(log1p/expm1) fitted strictly on non-test splits "
+            "(without reading test.csv)."
+        ),
+    ),
+    ComparisonModelSpec(
+        model_key="random_forest",
+        model_name="Random Forest",
+        display_name="Random Forest",
+        experiment_id="P07-TUNED-RF-T023",
+        model_family="RandomForestRegressor",
+        preprocessing_mode="config_a_baseline",
+        target_transform="log1p",
+        model_status="Benchmark candidate",
+        explanation="Tree ensemble comparison",
+        is_final_selected=False,
+        default_rel_path=COMPARISON_MODELS_SUBDIR / "random_forest.joblib",
+        requirements_note=(
+            "Requires a validated serialized Pipeline bundle at "
+            "models/comparison/random_forest.joblib combining config_a_baseline "
+            "(median numeric + mode/OneHotEncoder categoricals over the 11 predictors) with "
+            "TransformedTargetRegressor(log1p/expm1) fitted strictly on non-test splits."
+        ),
+    ),
+    ComparisonModelSpec(
+        model_key="catboost",
+        model_name="CatBoost",
+        display_name="CatBoost",
+        experiment_id="P07-TUNED-CAT-T022",
+        model_family="CatBoostRegressor",
+        preprocessing_mode="native_catboost_base",
+        target_transform="log1p",
+        model_status="Benchmark candidate",
+        explanation="Native categorical handling",
+        is_final_selected=False,
+        default_rel_path=COMPARISON_MODELS_SUBDIR / "catboost.joblib",
+        requirements_note=(
+            "Requires a validated serialized Pipeline bundle at "
+            "models/comparison/catboost.joblib combining native_catboost_base "
+            "(NativeCategoricalPreprocessor string categoricals + CatBoostRegressor cat_features) "
+            "with TransformedTargetRegressor(log1p/expm1) fitted strictly on non-test splits."
+        ),
+    ),
+)
+
+
+@dataclass(frozen=True)
+class LoadedComparisonArtifact:
+    """Runtime verification result for one Top-4 comparison model family."""
+
+    spec: ComparisonModelSpec
+    artifact_path: Path
+    is_available: bool
+    estimator: Any | None = None
+    unavailable_reason: str | None = None
+    artifact_sha256: str | None = None
+
+
+def _collect_pipeline_transformer_names(node: Any) -> set[str]:
+    """Recursively collect estimator/transformer class names inside a Pipeline."""
+    names: set[str] = {type(node).__name__}
+    if isinstance(node, Pipeline):
+        for _, step in node.steps:
+            names.update(_collect_pipeline_transformer_names(step))
+    elif isinstance(node, ColumnTransformer):
+        for _, trans, _ in node.transformers:
+            if trans not in {"drop", "passthrough"}:
+                names.update(_collect_pipeline_transformer_names(trans))
+    return names
+
+
+def validate_comparison_pipeline_artifact(
+    artifact: Any,
+    spec: ComparisonModelSpec,
+    *,
+    metadata: Mapping[str, Any] | None = None,
+) -> tuple[bool, str | None]:
+    """Validate schema, target inverse transform, estimator family, and preprocessing steps."""
+    if not hasattr(artifact, "predict") or not callable(artifact.predict):
+        return False, "Serialized artifact does not expose a callable .predict() method."
+
+    expected_cols = list(DOMAIN_FEATURE_COLUMNS)
+
+    if spec.target_transform == "log1p":
+        if not isinstance(artifact, TransformedTargetRegressor):
+            return (
+                False,
+                "Missing TransformedTargetRegressor wrapper for mandatory log1p/expm1 target "
+                "inverse transformation.",
+            )
+        func_name = getattr(artifact.func, "__name__", "")
+        inv_name = getattr(artifact.inverse_func, "__name__", "")
+        if func_name != "log1p" or inv_name != "expm1":
+            return (
+                False,
+                f"Target transform mismatch: expected log1p/expm1, got {func_name}/{inv_name}.",
+            )
+        inner: Any = getattr(artifact, "regressor_", None)
+    else:
+        inner = artifact
+
+    if not isinstance(inner, Pipeline) or len(inner.steps) < 2:
+        return (
+            False,
+            "Artifact must be a fitted sklearn Pipeline combining preprocessing and estimator.",
+        )
+
+    prep_step = inner.named_steps.get("prep", inner[0])
+    est_step = inner.named_steps.get("regressor", inner[-1])
+
+    model_cols = list(getattr(artifact, "feature_names_in_", []))
+    if (
+        not model_cols
+        and isinstance(prep_step, NativeCategoricalPreprocessor)
+        and hasattr(prep_step, "validator_")
+    ):
+        model_cols = list(getattr(prep_step.validator_, "feature_names_in_", []))
+    if model_cols != expected_cols:
+        return (
+            False,
+            f"Input schema mismatch: expected {expected_cols}, got {model_cols or 'missing'}.",
+        )
+
+    actual_family = type(est_step).__name__
+    if actual_family != spec.model_family:
+        return (
+            False,
+            f"Model family mismatch: expected {spec.model_family}, got {actual_family}.",
+        )
+
+    prep_types = _collect_pipeline_transformer_names(prep_step)
+
+    if spec.preprocessing_mode == "config_c_robust":
+        if "RobustScaler" not in prep_types or "OneHotEncoder" not in prep_types:
+            return (
+                False,
+                "SVR comparison artifact must use config_c_robust preprocessing "
+                "(RobustScaler + OneHotEncoder).",
+            )
+        if getattr(est_step, "kernel", None) != "rbf":
+            return (
+                False,
+                f"SVR kernel mismatch: expected 'rbf', got {getattr(est_step, 'kernel', None)!r}.",
+            )
+    elif spec.preprocessing_mode == "config_a_baseline":
+        if "OneHotEncoder" not in prep_types:
+            return (
+                False,
+                f"{spec.display_name} artifact must use config_a_baseline OneHotEncoder pipeline.",
+            )
+        if isinstance(prep_step, NativeCategoricalPreprocessor):
+            return False, "Expected OneHotEncoder baseline pipeline, got NativeCategorical."
+    elif spec.preprocessing_mode == "native_catboost_base":
+        if not isinstance(prep_step, NativeCategoricalPreprocessor):
+            return (
+                False,
+                "CatBoost benchmark artifact must use NativeCategoricalPreprocessor "
+                "(native_catboost_base) without OHE.",
+            )
+
+    if metadata is not None:
+        if metadata.get("test_set_accessed") is True:
+            return False, "Rejected comparison metadata indicating test.csv access."
+        meta_prep = metadata.get("preprocessing_mode")
+        if meta_prep and str(meta_prep) != spec.preprocessing_mode:
+            return (
+                False,
+                f"Metadata preprocessing_mode mismatch: {meta_prep!r} != "
+                f"{spec.preprocessing_mode!r}.",
+            )
+        meta_target = metadata.get("target_transform")
+        if meta_target and str(meta_target) != spec.target_transform:
+            return (
+                False,
+                f"Metadata target_transform mismatch: {meta_target!r} != "
+                f"{spec.target_transform!r}.",
+            )
+
+    return True, None
+
+
+def load_comparison_model_registry(
+    project_root: Path | None = None,
+    *,
+    comparison_dir_override: Path | None = None,
+    artifact_paths_override: Mapping[str, Path | str] | None = None,
+    final_model_path_override: Path | None = None,
+) -> tuple[LoadedComparisonArtifact, ...]:
+    """Load read-only Top 4 comparison artifacts without retraining or reading test.csv."""
+    root = resolve_project_root(project_root)
+    if comparison_dir_override is not None:
+        comp_dir = assert_non_test_path(Path(comparison_dir_override)).resolve()
+    else:
+        comp_dir = (root / COMPARISON_MODELS_SUBDIR).resolve()
+
+    override_map: dict[str, Path] = {}
+    if artifact_paths_override is not None:
+        for k, raw_p in artifact_paths_override.items():
+            override_map[str(k)] = assert_non_test_path(Path(raw_p)).resolve()
+
+    loaded: list[LoadedComparisonArtifact] = []
+    for spec in COMPARISON_MODEL_SPECS:
+        if spec.is_final_selected:
+            resolved_path = override_map.get(
+                spec.model_key,
+                resolve_final_model_path(root, model_path_override=final_model_path_override),
+            )
+            assert_non_test_path(resolved_path)
+            try:
+                fitted, _, report = load_final_model_verified(
+                    root,
+                    model_path_override=resolved_path,
+                )
+                valid, err = validate_comparison_pipeline_artifact(fitted, spec)
+                if not valid:
+                    loaded.append(
+                        LoadedComparisonArtifact(
+                            spec=spec,
+                            artifact_path=resolved_path,
+                            is_available=False,
+                            unavailable_reason=err,
+                        )
+                    )
+                else:
+                    loaded.append(
+                        LoadedComparisonArtifact(
+                            spec=spec,
+                            artifact_path=resolved_path,
+                            is_available=True,
+                            estimator=fitted,
+                            artifact_sha256=report.model_sha256,
+                        )
+                    )
+            except Exception as exc:  # noqa: BLE001
+                loaded.append(
+                    LoadedComparisonArtifact(
+                        spec=spec,
+                        artifact_path=resolved_path,
+                        is_available=False,
+                        unavailable_reason=f"Final model unavailable or failed integrity: {exc}",
+                    )
+                )
+            continue
+
+        resolved_path = override_map.get(
+            spec.model_key,
+            (comp_dir / spec.default_rel_path.name).resolve(),
+        )
+        assert_non_test_path(resolved_path)
+
+        if not resolved_path.exists():
+            loaded.append(
+                LoadedComparisonArtifact(
+                    spec=spec,
+                    artifact_path=resolved_path,
+                    is_available=False,
+                    unavailable_reason=(
+                        f"No validated serialized model artifact exists at "
+                        f"'{spec.default_rel_path.as_posix()}'. Phases 06–07 recorded CV and "
+                        "validation benchmark metrics in reports/, and froze only final XGBoost "
+                        f"({EXPECTED_EXPERIMENT_ID}) plus provisional Phase 06 XGBoost baseline."
+                    ),
+                )
+            )
+            continue
+
+        meta_path = resolved_path.with_name(f"{resolved_path.stem}_metadata.json")
+        assert_non_test_path(meta_path)
+        meta_payload: Mapping[str, Any] | None = None
+        if meta_path.exists():
+            try:
+                loaded_meta = load_json(meta_path)
+                meta_payload = loaded_meta if isinstance(loaded_meta, Mapping) else None
+            except Exception as exc:  # noqa: BLE001
+                loaded.append(
+                    LoadedComparisonArtifact(
+                        spec=spec,
+                        artifact_path=resolved_path,
+                        is_available=False,
+                        unavailable_reason=f"Invalid companion metadata JSON: {exc}",
+                    )
+                )
+                continue
+
+        try:
+            sha = compute_file_sha256(resolved_path)
+            cand_model = joblib.load(resolved_path)
+            valid, err = validate_comparison_pipeline_artifact(
+                cand_model,
+                spec,
+                metadata=meta_payload,
+            )
+            if not valid:
+                loaded.append(
+                    LoadedComparisonArtifact(
+                        spec=spec,
+                        artifact_path=resolved_path,
+                        is_available=False,
+                        unavailable_reason=err,
+                        artifact_sha256=sha,
+                    )
+                )
+            else:
+                loaded.append(
+                    LoadedComparisonArtifact(
+                        spec=spec,
+                        artifact_path=resolved_path,
+                        is_available=True,
+                        estimator=cand_model,
+                        artifact_sha256=sha,
+                    )
+                )
+        except Exception as exc:  # noqa: BLE001
+            loaded.append(
+                LoadedComparisonArtifact(
+                    spec=spec,
+                    artifact_path=resolved_path,
+                    is_available=False,
+                    unavailable_reason=f"Failed loading/validating artifact: {exc}",
+                )
+            )
+
+    return tuple(loaded)
