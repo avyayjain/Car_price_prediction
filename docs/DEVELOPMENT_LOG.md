@@ -191,3 +191,34 @@
   - `data/interim/cardekho_cleaned_with_duplicates.csv`: `15,411 × 17`, SHA-256 `5006cac995986f631df30c56695a9ed6d578912d17b09f108b13f2d39e15b132` (gitignored sensitivity variant)
   - `.\.venv-cardekho\Scripts\python.exe -m pytest --cov=cardekho --cov-report=term-missing` -> **45 passed, 0 warnings** (`94%` coverage)
 - **Next Steps:** Commit Phase 03 final review updates cleanly on top of `dbd2b69` (without rewriting history), report `master` / `origin/master` status, and await Phase 04 approval.
+
+
+---
+
+## 2026-12-05 — Phase 04: Train/Validation/Test Splitting and Leakage-Safe Data Preparation
+
+- **Phase:** Phase 04 (Train/Validation/Test Splitting and Leakage-Safe Data Preparation)
+- **Work Completed:**
+  - Extended `src/cardekho/cleaning_rules.py` with `RECORD_ID_COLUMN = "record_id"` so Phase 03's authoritative leakage guards (`assert_no_diagnostic_or_target_leakage()`, `get_model_predictor_columns()`, `extract_model_predictors()`) block `record_id` alongside `selling_price`, `Unnamed: 0`, `car_name`, and all five `dq_flag_*` columns.
+  - Implemented reproducible two-stage price-quantile stratified splitting in `src/cardekho/splitting.py`:
+    - `validate_splitting_input()`, `generate_deterministic_record_ids()` (`cdk_<sha256_prefix_16>` over canonical 12 domain columns + occurrence counter), `compute_price_quantile_bins()` (`pd.qcut` with deterministic reduction from `q=10` down to `2` and explicit `ValueError` instead of silent unstratified fallback), `split_cleaned_dataset()` (`70/15/15`, Stage A & Stage B `random_state=42`), `create_training_cv_splitter()` + `validate_cv_splits()` (5-fold shuffled KFold on `train` only), `validate_split_integrity()`, `validate_saved_split_files()`, `build_split_report()`, and `run_splitting_pipeline()`.
+  - Generated gitignored `data/processed/` outputs: `train.csv` (`10,670 × 18`, `69.9948%`), `validation.csv` (`2,287 × 18`, `15.0026%`), `test.csv` (`2,287 × 18`, `15.0026%`), and `split_manifest.csv` (`15,244 × 6`). Preserved `selling_price` in untransformed `int64` INR and left the `2` `NaN` `seats` rows untouched inside `train.csv` (zero imputation/scaling/encoding/model training).
+  - Created and executed `notebooks/04_Data_Splitting_and_Preparation.ipynb` (`10/10` code cells, `0` errors) and authored `reports/split_report.md`.
+  - Created `8` comprehensive unit, edge-case, leakage-prevention, CV-index, reload-reproducibility, and real-dataset tests in `tests/test_splitting.py`.
+  - Updated `docs/DATA_DICTIONARY.md`, `docs/DECISIONS.md` (`DEC-016`), `docs/PROJECT_PLAN.md`, `docs/PROJECT_STATUS.md`, and `docs/DEVELOPMENT_LOG.md`.
+- **Files Created:**
+  - `src/cardekho/splitting.py`, `tests/test_splitting.py`
+  - `notebooks/04_Data_Splitting_and_Preparation.ipynb`, `reports/split_report.md`
+  - `data/processed/train.csv`, `data/processed/validation.csv`, `data/processed/test.csv`, `data/processed/split_manifest.csv` (all gitignored under `data/processed/*`)
+- **Files Modified:**
+  - `src/cardekho/cleaning_rules.py` (`RECORD_ID_COLUMN` exclusion)
+  - `docs/DATA_DICTIONARY.md`, `docs/DECISIONS.md`, `docs/PROJECT_PLAN.md`, `docs/PROJECT_STATUS.md`, `docs/DEVELOPMENT_LOG.md`
+- **Commands Executed & Actual Results:**
+  - `.\.venv-cardekho\Scripts\python.exe -m cardekho.splitting` -> exit code `0` (`10,670 / 2,287 / 2,287`, `10` price-quantile bins, reload integrity verified)
+  - `.\.venv-cardekho\Scripts\python.exe -m nbconvert --to notebook --execute --inplace notebooks\04_Data_Splitting_and_Preparation.ipynb` -> exit code `0` (`10/10` code cells executed, `0` errors)
+  - `.\.venv-cardekho\Scripts\python.exe -m ruff check src tests` -> `All checks passed!`
+  - `.\.venv-cardekho\Scripts\python.exe -m ruff format --check src tests` -> `17 files already formatted`
+  - `.\.venv-cardekho\Scripts\python.exe -m pytest --cov=cardekho --cov-report=term-missing` -> **53 passed, 0 warnings** (`92%` coverage)
+  - `uv pip check --python .\.venv-cardekho\Scripts\python.exe` -> `166` packages compatible
+  - Raw (`72481e7f9dbe00166742504d68fa5be466a0f271271c536316e1bf1af96a38b0`) and cleaned (`7e31c3276bce9e86d537c2b5737aa90143c556ae29a2c27eb918a74648cafd57`) SHA-256 checksums verified unmodified.
+- **Next Steps:** Commit Phase 04 (`feat: complete phase 04 data splitting and preparation`), deliver handover report, and wait for approval before Phase 05.

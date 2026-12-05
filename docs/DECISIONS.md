@@ -125,3 +125,14 @@ This log records significant technical, tooling, and methodological decisions ma
   1. Formalize `CLEANED_COLUMN_ROLES`, `DIAGNOSTIC_ONLY_COLUMNS`, `TARGET_DERIVED_DIAGNOSTIC_FLAGS`, `assert_no_diagnostic_or_target_leakage()`, `get_model_predictor_columns()`, and `extract_model_predictors()` in `src/cardekho/cleaning_rules.py` so no `dq_flag_*` column can enter predictor matrices or feature selection.
   2. Add `deduplicate: bool = True` to `clean_cardekho_dataframe()`, `clean_cardekho_with_audit()`, `deduplicate_candidate_records()`, and `run_cleaning_pipeline()` (plus `--retain-duplicates` CLI flag writing `data/interim/cardekho_cleaned_with_duplicates.csv` without overwriting `cardekho_cleaned.csv`).
 - **Rationale:** Enforces programmatic zero-leakage boundaries for Phases 04–07 while enabling reproducible deduplication sensitivity analysis without altering the primary deduplicated dataset.
+
+## DEC-016: Deterministic `record_id`, Two-Stage `pd.qcut` Stratification (`q=10`), and Zero-Fallback Rule
+- **Date:** 2026-12-05
+- **Phase:** Phase 04
+- **Status:** Approved / Implemented
+- **Context:** `data/interim/cardekho_cleaned.csv` (`15,244 × 17`) intentionally dropped `Unnamed: 0` (`DQ-01`) and carries no upstream listing primary key. Reproducible 70/15/15 splitting requires stable non-predictor record identification across CSV reloads and regression-aware stratification across heavily right-skewed INR prices (`skewness = 10.1089`).
+- **Decision:**
+  1. Generate a deterministic content-derived `record_id` (`cdk_<sha256_prefix_16>`) from the canonical 12-domain-column payload plus within-group occurrence counter (`occ`), store `record_id` alongside `source_row_index`, `partition`, `price_bin`, `price_bin_label`, and `selling_price` in `data/processed/split_manifest.csv` and the three split CSVs (`train.csv`, `validation.csv`, `test.csv`), and exclude `record_id` via `RECORD_ID_COLUMN` in `src/cardekho/cleaning_rules.py` leakage guards.
+  2. Perform two-stage stratified splitting (`random_state=42` for Stage A `70/30` and Stage B `50/50`) using `pd.qcut(selling_price, q=10, duplicates="drop")`. If any stratum fails two-stage minimum population counts (`min_total >= 4` and `min_holdout >= 2`), deterministically reduce `q` down to `2`; if even `q=2` fails, raise `ValueError` rather than silently switching to unstratified splitting.
+  3. Configure `KFold(n_splits=5, shuffle=True, random_state=42)` strictly on `train_df` (`10,670` rows) while deferring all imputation (`seats`), scaling, encoding, outlier handling, and modeling to later pipelines.
+- **Rationale:** Guarantees bit-for-bit reproducible splits across reloads, eliminates `Unnamed: 0` and random-UUID fragility, preserves `selling_price` in untransformed INR, and enforces strict split-boundary leakage safety.

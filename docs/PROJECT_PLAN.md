@@ -21,15 +21,15 @@ Authoritative reference: [`docs/MASTER_DEVELOPMENT_SPEC.md`](MASTER_DEVELOPMENT_
 - **Deliverables:** Read-only helper module `src/cardekho/eda.py`, unit tests `tests/test_eda.py`, executed notebook `notebooks/03_Exploratory_Data_Analysis.ipynb` (Sections A–H), `22` summary CSV tables in `reports/tables/`, `12` static PNG figures + `1` interactive HTML chart in `reports/figures/`, `reports/eda_findings.md`, and `reports/data_quality_issue_register.md`.
 - **Acceptance Criteria:** All findings backed by executed notebook/script outputs; raw CSV SHA-256 verified unchanged; anomalies and Phase 03 preparation implications explicitly catalogued in `reports/data_quality_issue_register.md`, `docs/DATA_DICTIONARY.md`, and `docs/DECISIONS.md`.
 
-### Phase 03: Data Cleaning and Preparation `[COMPLETED — Pending Approval]`
+### Phase 03: Data Cleaning and Preparation `[COMPLETED — Commits dbd2b69 / 7593c80]`
 - **Objectives:** Implement deterministic, idempotent, testable cleaning functions in `src/cardekho/` handling `DQ-01` through `DQ-07` without mutating raw data or fitting data-dependent imputers/scalers across split boundaries.
 - **Deliverables:** Modular cleaning modules (`src/cardekho/cleaning_rules.py`, `cleaning_validation.py`, `cleaning.py`), unit/edge-case/integration tests (`tests/test_cleaning.py`), gitignored interim dataset (`data/interim/cardekho_cleaned.csv`, `15,244 × 17`), audit reports (`reports/cleaning_report.md`, `duplicate_audit.csv`, `odometer_anomaly_audit.csv`, `category_normalisation_mapping.csv`, `figures/cleaning_before_after_summary.png`), and updated `docs/DATA_DICTIONARY.md` / `docs/DECISIONS.md`.
 - **Acceptance Criteria:** Cleaning pipeline is deterministic, idempotent (`f(f(x)) == f(x)`), verified against unaltered raw SHA-256, and covered by passing unit & edge-case tests.
 
-### Phase 04: Train/Validation/Test Splitting and Feature Engineering
-- **Objectives:** Perform reproducible 70% / 15% / 15% split (`random_state=42`, checking price-quantile stratification bin sizes); engineer domain features (vehicle age, annual usage, brand tier, engine/power/mileage ratios, etc.) safely inside pipeline/transform boundaries.
-- **Deliverables:** Splitting & feature engineering modules, unit tests verifying zero train/val/test leakage and exact split proportions, persisted split artifacts in `data/processed/`.
-- **Acceptance Criteria:** Zero row overlap across splits; split proportions verified; all fitted transformers scoped strictly to training data.
+### Phase 04: Train/Validation/Test Splitting and Leakage-Safe Data Preparation `[COMPLETED — Pending Approval]`
+- **Objectives:** Perform reproducible 70% / 15% / 15% two-stage price-quantile stratified partitioning (`random_state=42`, `pd.qcut` with `q=10` and deterministic fallback), deterministic `record_id` & `split_manifest.csv`, training-only 5-fold shuffled KFold CV configuration, and strict split/leakage validation while deferring imputation/scaling/encoding to downstream training pipelines.
+- **Deliverables:** Splitting module (`src/cardekho/splitting.py`), unit/edge-case/integration tests (`tests/test_splitting.py`), executed notebook (`notebooks/04_Data_Splitting_and_Preparation.ipynb`), gitignored processed splits & manifest (`data/processed/{train,validation,test,split_manifest}.csv`), `reports/split_report.md`, and updated `docs/DATA_DICTIONARY.md`, `docs/DECISIONS.md` (`DEC-016`), `docs/PROJECT_STATUS.md`, and `docs/DEVELOPMENT_LOG.md`.
+- **Acceptance Criteria:** Zero row overlap across splits; complete dataset coverage; proportions verified (`10,670 / 2,287 / 2,287`); zero leakage (`record_id` and `dq_flag_*` excluded from predictors); raw and cleaned CSV SHA-256 unchanged; reload validation passes 100%.
 
 ### Phase 05: Rough Dimensionality Reduction and Feature Selection
 - **Objectives:** Conduct exploratory feature analysis on the training set only (correlation, Mutual Information Regression, SelectKBest, and exploratory PCA experiments).

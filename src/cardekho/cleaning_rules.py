@@ -18,6 +18,7 @@ logger = get_logger(__name__)
 EXPECTED_RAW_SHA256 = "72481e7f9dbe00166742504d68fa5be466a0f271271c536316e1bf1af96a38b0"
 RAW_INDEX_COLUMN = "Unnamed: 0"
 REDUNDANT_NAME_COLUMN = "car_name"
+RECORD_ID_COLUMN = "record_id"
 TARGET_COLUMN = "selling_price"
 
 DOMAIN_FEATURE_COLUMNS: tuple[str, ...] = (
@@ -170,7 +171,9 @@ def assert_no_diagnostic_or_target_leakage(
         )
 
     leaked_non_predictors = [
-        c for c in columns if c in {target_col, RAW_INDEX_COLUMN, REDUNDANT_NAME_COLUMN}
+        c
+        for c in columns
+        if c in {target_col, RAW_INDEX_COLUMN, REDUNDANT_NAME_COLUMN, RECORD_ID_COLUMN}
     ]
     if leaked_non_predictors:
         raise ValueError(
@@ -183,8 +186,8 @@ def get_model_predictor_columns(
     *,
     target_col: str = TARGET_COLUMN,
 ) -> list[str]:
-    """Return safe predictor column names, excluding target, raw IDs, and all ``dq_flag_*``."""
-    excluded = {target_col, RAW_INDEX_COLUMN, REDUNDANT_NAME_COLUMN}
+    """Return safe predictor column names, excluding target, IDs, and all ``dq_flag_*``."""
+    excluded = {target_col, RAW_INDEX_COLUMN, REDUNDANT_NAME_COLUMN, RECORD_ID_COLUMN}
     predictors = [
         col for col in df.columns if col not in excluded and not is_diagnostic_column(col)
     ]
