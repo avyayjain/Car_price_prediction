@@ -185,6 +185,9 @@ def analyze_age_price_association(
         med_lo, med_hi = bootstrap_stat_ci(
             preds, stat_fn=np.median, n_boot=250, random_state=random_state + int(age_val)
         )
+        mean_lo, mean_hi = bootstrap_stat_ci(
+            preds, stat_fn=np.mean, n_boot=250, random_state=random_state + 100 + int(age_val)
+        )
         pdp_rows.append(
             {
                 "analysis_level": "model_estimated_pdp_age",
@@ -195,8 +198,8 @@ def analyze_age_price_association(
                 "median_ci95_low_inr": med_lo,
                 "median_ci95_high_inr": med_hi,
                 "mean_price_inr": float(np.mean(preds)),
-                "mean_ci95_low_inr": float(np.quantile(preds, 0.25)),
-                "mean_ci95_high_inr": float(np.quantile(preds, 0.75)),
+                "mean_ci95_low_inr": mean_lo,
+                "mean_ci95_high_inr": mean_hi,
                 "q25_price_inr": float(np.quantile(preds, 0.25)),
                 "q75_price_inr": float(np.quantile(preds, 0.75)),
             }
@@ -403,8 +406,10 @@ def _build_age_price_report(
         "",
         "## 4. Model-Estimated Price Variation by Age (Fixed Reference Specifications)",
         "- Holding the non-age attributes of a stratified `500`-vehicle reference cohort "
-        "constant, `models/final_model.joblib` produces the following predicted cross-sectional "
-        "median prices across reference ages:",
+        "constant, `models/final_model.joblib` produces the following cross-sectional "
+        "predictions across reference ages (`median_ci95_*` and `mean_ci95_*` are percentile "
+        "bootstrap 95% confidence intervals of the cohort median and mean; `q25_price_inr` and "
+        "`q75_price_inr` report the 25th–75th quartiles of the prediction distribution):",
         "",
         dataframe_to_markdown(
             pdp_df[
@@ -414,6 +419,10 @@ def _build_age_price_report(
                     "median_ci95_low_inr",
                     "median_ci95_high_inr",
                     "mean_price_inr",
+                    "mean_ci95_low_inr",
+                    "mean_ci95_high_inr",
+                    "q25_price_inr",
+                    "q75_price_inr",
                 ]
             ],
             floatfmt=",.2f",
@@ -1308,9 +1317,9 @@ def build_phase08_integrated_report(
         "history, trim edition, and city/state geography are absent from the dataset.",
         "- Log-space SHAP additivity (`log1p(selling_price)`) is exact in log units; converting "
         "individual feature attributions directly to INR is non-additive due to `expm1` curvature.",
-        "- `models/model_selection_lock.json` & `models/final_model_metadata.json` remain "
-        "ignored by `models/*` in `.gitignore` (recommend tracking both small JSON audit "
-        "records while keeping `.joblib` binaries ignored).",
+        "- `models/model_selection_lock.json` and `models/final_model_metadata.json` are "
+        "explicitly tracked in Git via `.gitignore` negation exceptions while `.joblib`, `.pkl`, "
+        "and other serialized model binaries remain ignored under `models/*`.",
         "",
         "## 11. Recommendations (Grounded in Findings)",
         "1. **Expose `vehicle_age`, `max_power`, `km_driven`, `engine`, `brand`, `model`, and "
@@ -1319,8 +1328,8 @@ def build_phase08_integrated_report(
         "2. **Display age-band and price-tier uncertainty margins around point predictions** "
         "because out-of-sample `pct_deviation` dispersion widens in older (`11+ yrs`) and "
         "extreme luxury tiers.",
-        "3. **Track `models/model_selection_lock.json` and `models/final_model_metadata.json` "
-        "via `.gitignore` negation exceptions** to preserve immutable audit history in Git.",
+        "3. **Maintain explicit bootstrap 95% CI vs prediction-quartile distinctions** when "
+        "communicating reference cohort age expectations in customer-facing reporting.",
         "",
         "## 12. Further Research Opportunities",
         "- Collect regional city, trim variant, and inspection/service-history attributes to "

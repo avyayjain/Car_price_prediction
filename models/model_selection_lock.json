@@ -1,0 +1,73 @@
+{
+  "phase": "Phase 07",
+  "selected_experiment_id": "P07-TUNED-XGB-T012",
+  "model_family": "XGBRegressor",
+  "model_variant": "XGBoost(Optuna,n=1461,d=7,lr=0.0237)",
+  "hyperparameters": {
+    "n_estimators": 1461,
+    "max_depth": 7,
+    "learning_rate": 0.023662641128950907,
+    "min_child_weight": 1,
+    "subsample": 0.8577871037516752,
+    "colsample_bytree": 0.8610724800899925,
+    "reg_alpha": 0.05832539269886834,
+    "reg_lambda": 1.789515237191867,
+    "gamma": 0.015536082439507444,
+    "tree_method": "hist",
+    "random_state": 42,
+    "n_jobs": 4,
+    "verbosity": 0
+  },
+  "preprocessing_configuration": {
+    "preprocessing_mode": "config_a_baseline",
+    "approved_predictor_names": [
+      "brand",
+      "model",
+      "vehicle_age",
+      "km_driven",
+      "seller_type",
+      "fuel_type",
+      "transmission_type",
+      "mileage",
+      "engine",
+      "max_power",
+      "seats"
+    ]
+  },
+  "target_transformation": "log1p",
+  "cv_metrics": {
+    "cv_mae_mean": 95614.0615496134,
+    "cv_mae_std": 1125.9950726917061,
+    "cv_rmse_mean": 243286.70652481666,
+    "cv_rmse_std": NaN,
+    "cv_r2_mean": 0.9185853988515962,
+    "cv_mdape_mean": 9.500549681856508
+  },
+  "validation_metrics": {
+    "val_mae": 97431.16785089637,
+    "val_rmse": 638098.866147296,
+    "val_r2": 0.682592578053852,
+    "val_mdape": 9.45594827586207,
+    "val_negative_pred_count": 0,
+    "val_min_pred_inr": 59812.359375,
+    "mae_gap_val_minus_cv": 1817.106301282969,
+    "mae_rel_gap_pct": 1.9004592753756064
+  },
+  "train_sha256": "ee2d325679c0b4bb7ac2066f906010dcaef0022643bd5bc40af6d19ab8dd4f4b",
+  "validation_sha256": "38fd7262ef46d0e7bdf4100245cf41d71fc9b840aa1093986127b44649a189f3",
+  "selection_date_utc": "2026-12-05T07:52:27.529199+00:00",
+  "software_versions": {
+    "python": "3.10.17",
+    "pandas": "2.2.3",
+    "numpy": "2.0.2",
+    "scikit_learn": "1.6.1",
+    "xgboost": "2.1.4",
+    "catboost": "1.2.10",
+    "optuna": "4.1.0",
+    "joblib": "1.4.2"
+  },
+  "benchmark_reference_id": "P06-25-XGB-BASE-LOG1P",
+  "selection_rationale": "Replaced Phase 06 benchmark `P06-25-XGB-BASE-LOG1P` (`val_mae=100,071.25` INR) with Optuna-tuned `P07-TUNED-XGB-T012` (`val_mae=97,431.17` INR, gain=+2,640.08 INR; RMSE=638,098.87 vs 643,997.26 INR; R²=0.6826 vs 0.6767; MdAPE=9.46% vs 9.77%; secondary wins=3/4; zero negative predictions).",
+  "test_set_accessed": false,
+  "lock_immutable": true
+}

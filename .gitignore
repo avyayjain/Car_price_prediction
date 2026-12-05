@@ -47,6 +47,8 @@ data/processed/*
 # Generated model artifacts and training logs
 models/*
 !models/.gitkeep
+!models/model_selection_lock.json
+!models/final_model_metadata.json
 *.joblib
 *.pkl
 *.pickle

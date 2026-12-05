@@ -348,4 +348,15 @@
   - `.\.venv-cardekho\Scripts\python.exe -m ruff format --check src/ tests/` -> all files formatted
   - `uv pip check --python .\.venv-cardekho\Scripts\python.exe` -> `166` compatible packages
   - All Phase 07 locked model artifacts and `data/processed/{train,validation,test}.csv` SHA-256 checksums verified bit-for-bit unchanged.
-- **Next Steps:** Local commit (`feat: complete phase 08 explainability and business intelligence`), verify `git status -s` clean, and await project-owner review/push and Phase 09 approval (Phase 09 has not started).
+- **Next Steps:** Phase 08 commit `3173a150459c64284101672c41184e4e9a8ab019` (`3173a15`) is published on GitHub (`origin/master`).
+
+---
+
+## 2026-12-05 — Phase 08 Review Reconciliation: Audit JSON Tracking, Age Mean CI Semantics & GitHub Status
+
+- **Phase:** Phase 08 (Review Corrections)
+- **Summary:**
+  - Updated [`.gitignore`](../.gitignore) to retain `models/*` and model-binary ignores (`*.joblib`, `*.pkl`, etc.) while adding explicit negation exceptions `!models/model_selection_lock.json` and `!models/final_model_metadata.json`, bringing both immutable Phase 07 JSON audit files under Git version control without modifying their contents (`7f7c580801d1055d9b811c40f09115797e935b0df7295d5590cb7a7b82b40d61` and `4d10be0bda852967cc8398c31e55c7bc32fb6c30fb6af7eb8ec2a113bec98611`).
+  - Fixed `model_estimated_pdp_age` in [`src/cardekho/business_intelligence.py`](../src/cardekho/business_intelligence.py) so `mean_ci95_low_inr` and `mean_ci95_high_inr` compute genuine percentile bootstrap 95% confidence intervals of the cohort mean (`bootstrap_stat_ci(..., stat_fn=np.mean)`), preserving the existing median bootstrap CI (`median_ci95_*`) and keeping `q25_price_inr` / `q75_price_inr` as distribution quartiles; aligned `reports/age_price_report.md`, `reports/age_price_analysis.csv`, `reports/phase08_business_intelligence_report.md`, and `notebooks/08_Explainability_Clustering_and_Business_Intelligence.ipynb` terminology accordingly.
+  - Added interval-semantics assertions in [`tests/test_phase08_clustering_and_bi.py`](../tests/test_phase08_clustering_and_bi.py) verifying bootstrap 95% CIs vs raw prediction quartiles.
+  - Reconciled `docs/PROJECT_STATUS.md`, `docs/PROJECT_PLAN.md`, and `docs/DEVELOPMENT_LOG.md` to record Phase 08 commit `3173a150459c64284101672c41184e4e9a8ab019` as published on GitHub (`origin/master`), with Phase 09 remaining `Not Started` awaiting explicit approval.

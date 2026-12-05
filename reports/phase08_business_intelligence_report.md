@@ -48,12 +48,12 @@
 ## 10. Limitations & Risks
 - Unobserved confounders: physical condition, accident/insurance claims, service history, trim edition, and city/state geography are absent from the dataset.
 - Log-space SHAP additivity (`log1p(selling_price)`) is exact in log units; converting individual feature attributions directly to INR is non-additive due to `expm1` curvature.
-- `models/model_selection_lock.json` & `models/final_model_metadata.json` remain ignored by `models/*` in `.gitignore` (recommend tracking both small JSON audit records while keeping `.joblib` binaries ignored).
+- `models/model_selection_lock.json` and `models/final_model_metadata.json` are explicitly tracked in Git via `.gitignore` negation exceptions while `.joblib`, `.pkl`, and other serialized model binaries remain ignored under `models/*`.
 
 ## 11. Recommendations (Grounded in Findings)
 1. **Expose `vehicle_age`, `max_power`, `km_driven`, `engine`, `brand`, `model`, and `transmission_type` prominently in the Phase 09 buyer deal-assessment UI**, matching top SHAP, permutation, and ablation rankings.
 2. **Display age-band and price-tier uncertainty margins around point predictions** because out-of-sample `pct_deviation` dispersion widens in older (`11+ yrs`) and extreme luxury tiers.
-3. **Track `models/model_selection_lock.json` and `models/final_model_metadata.json` via `.gitignore` negation exceptions** to preserve immutable audit history in Git.
+3. **Maintain explicit bootstrap 95% CI vs prediction-quartile distinctions** when communicating reference cohort age expectations in customer-facing reporting.
 
 ## 12. Further Research Opportunities
 - Collect regional city, trim variant, and inspection/service-history attributes to narrow the `±15%` unobserved condition band.

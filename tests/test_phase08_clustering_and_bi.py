@@ -156,9 +156,26 @@ def test_age_price_association_and_bootstrap_ci(tmp_path: Path) -> None:
         n_boot=50,
     )
     assert res["spearman_rho"] < 0
+    analysis_df = res["analysis_df"]
+    pdp_rows = analysis_df.loc[analysis_df["analysis_level"] == "model_estimated_pdp_age"]
+    assert not pdp_rows.empty
+    assert (pdp_rows["median_ci95_low_inr"] <= pdp_rows["median_price_inr"]).all()
+    assert (pdp_rows["median_price_inr"] <= pdp_rows["median_ci95_high_inr"]).all()
+    assert (pdp_rows["mean_ci95_low_inr"] <= pdp_rows["mean_price_inr"]).all()
+    assert (pdp_rows["mean_price_inr"] <= pdp_rows["mean_ci95_high_inr"]).all()
+    assert (pdp_rows["q25_price_inr"] <= pdp_rows["median_price_inr"]).all()
+    assert (pdp_rows["median_price_inr"] <= pdp_rows["q75_price_inr"]).all()
+    # Mean bootstrap 95% CI must reflect uncertainty of the sample mean rather than raw quartiles
+    mean_ci_width = pdp_rows["mean_ci95_high_inr"] - pdp_rows["mean_ci95_low_inr"]
+    iqr_width = pdp_rows["q75_price_inr"] - pdp_rows["q25_price_inr"]
+    assert not np.allclose(pdp_rows["mean_ci95_low_inr"], pdp_rows["q25_price_inr"])
+    assert not np.allclose(pdp_rows["mean_ci95_high_inr"], pdp_rows["q75_price_inr"])
+    assert (mean_ci_width <= iqr_width * 2.0 + 1e-6).all()
+
     assert (tmp_path / "age_price_analysis.csv").exists()
     report_txt = (tmp_path / "age_price_report.md").read_text(encoding="utf-8")
     assert "cross-sectional age-price" in report_txt
+    assert "mean_ci95_low_inr" in report_txt
     assert (tmp_path / "figs" / "age_price_relationship.png").exists()
 
 
