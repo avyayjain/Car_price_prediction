@@ -1,0 +1,622 @@
+"""Centralized artifact verification, report loading, and read-only schema loader for Phase 09."""
+
+from __future__ import annotations
+
+import hashlib
+import os
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import joblib
+import pandas as pd
+
+from cardekho.cleaning_rules import DOMAIN_FEATURE_COLUMNS
+from cardekho.logging_config import get_logger
+from cardekho.model_artifacts import (
+    FINAL_MODEL_FILENAME,
+    FINAL_MODEL_METADATA_FILENAME,
+    MODEL_SELECTION_LOCK_FILENAME,
+    load_selection_lock,
+    verify_final_metadata,
+)
+from cardekho.utils import get_project_root, load_json, save_json
+
+logger = get_logger(__name__)
+
+EXPECTED_EXPERIMENT_ID = "P07-TUNED-XGB-T012"
+EXPECTED_FINAL_MODEL_SHA256 = "9fe7c8b07865e83d13506480f42dabb5496d116bee3f0121922865c53350ca39"
+EXPECTED_FINAL_METADATA_SHA256 = "4d10be0bda852967cc8398c31e55c7bc32fb6c30fb6af7eb8ec2a113bec98611"
+EXPECTED_SELECTION_LOCK_SHA256 = "7f7c580801d1055d9b811c40f09115797e935b0df7295d5590cb7a7b82b40d61"
+EXPECTED_TRAIN_SHA256 = "ee2d325679c0b4bb7ac2066f906010dcaef0022643bd5bc40af6d19ab8dd4f4b"
+EXPECTED_VALIDATION_SHA256 = "38fd7262ef46d0e7bdf4100245cf41d71fc9b840aa1093986127b44649a189f3"
+
+REFERENCE_SCHEMA_REL_PATH = Path("configs") / "app_reference_schema.json"
+
+APPROVED_REPORT_SCHEMAS: dict[str, tuple[str, ...]] = {
+    "tables/eda_univariate_numerical_summary.csv": (
+        "column",
+        "count",
+        "missing",
+        "min",
+        "median",
+        "mean",
+        "max",
+        "skewness",
+    ),
+    "tables/eda_categorical_summary_brand.csv": ("category", "count", "percentage"),
+    "tables/eda_categorical_summary_fuel_type.csv": ("category", "count", "percentage"),
+    "tables/eda_categorical_summary_transmission_type.csv": ("category", "count", "percentage"),
+    "tables/eda_data_quality_summary.csv": (
+        "issue_id",
+        "topic",
+        "affected_rows",
+        "classification",
+        "phase03_action",
+    ),
+    "cross_validation_results.csv": (
+        "experiment_id",
+        "model_family",
+        "preprocessing_mode",
+        "target_transform",
+        "cv_mae_mean",
+        "cv_rmse_mean",
+        "cv_r2_mean",
+        "cv_mdape_mean",
+        "negative_pred_total",
+    ),
+    "validation_model_comparison.csv": (
+        "experiment_id",
+        "model_family",
+        "val_mae",
+        "val_rmse",
+        "val_r2",
+        "val_mdape",
+        "is_provisional_champion",
+    ),
+    "phase07_candidate_comparison.csv": (
+        "experiment_id",
+        "model_family",
+        "preprocessing_mode",
+        "target_transform",
+        "cv_mae_mean",
+        "val_mae",
+        "val_rmse",
+        "val_r2",
+        "val_mdape",
+        "is_final_selected",
+        "selection_status",
+    ),
+    "optuna_trial_results.csv": (
+        "study_name",
+        "model_family",
+        "trial_number",
+        "state",
+        "objective_cv_mae_inr",
+    ),
+    "shap_global_importance.csv": (
+        "feature",
+        "raw_predictor",
+        "mean_abs_shap_log1p",
+        "output_scale",
+        "rank",
+    ),
+    "shap_sample_values.csv": (
+        "record_id",
+        "brand",
+        "model",
+        "vehicle_age",
+        "actual_selling_price_inr",
+        "predicted_selling_price_inr",
+        "log1p_base_value",
+        "log1p_prediction",
+    ),
+    "permutation_importance.csv": (
+        "feature",
+        "original_val_mae_inr",
+        "mae_increase_mean_inr",
+        "mae_increase_pct",
+        "rank",
+    ),
+    "feature_ablation_results.csv": (
+        "experiment_id",
+        "label",
+        "removed_group",
+        "val_mae",
+        "delta_val_mae_inr",
+        "delta_val_mae_pct",
+    ),
+    "cluster_profiles.csv": (
+        "cluster_id",
+        "n_vehicles",
+        "share_pct",
+        "median_vehicle_age",
+        "median_max_power",
+        "post_hoc_median_selling_price_inr",
+        "descriptive_segment_label",
+    ),
+    "clustering_model_comparison.csv": (
+        "representation",
+        "algorithm",
+        "k",
+        "silhouette_score",
+        "davies_bouldin_index",
+        "stability_ari_mean",
+        "is_selected",
+    ),
+    "age_price_analysis.csv": (
+        "analysis_level",
+        "age_or_group",
+        "n_cars",
+        "median_price_inr",
+        "median_ci95_low_inr",
+        "median_ci95_high_inr",
+        "mean_price_inr",
+    ),
+    "brand_resale_intelligence.csv": (
+        "brand",
+        "n_cars",
+        "comparison_mode",
+        "observed_median_price_inr",
+        "adjusted_counterfactual_median_inr",
+    ),
+    "market_pricing_signals.csv": (
+        "record_id",
+        "partition",
+        "brand",
+        "vehicle_age",
+        "actual_price_inr",
+        "predicted_price_inr",
+        "pct_deviation",
+        "pricing_signal_label",
+    ),
+}
+
+
+class ArtifactIntegrityError(RuntimeError):
+    """Raised when a locked model or audit metadata file is missing, malformed, or tampered."""
+
+
+@dataclass(frozen=True)
+class ArtifactIntegrityReport:
+    """Read-only integrity status for all locked model and schema artifacts."""
+
+    model_path: Path
+    metadata_path: Path
+    lock_path: Path
+    reference_schema_path: Path
+    model_exists: bool
+    model_sha256: str | None
+    model_hash_verified: bool
+    metadata_verified: bool
+    metadata_sha256: str | None
+    lock_verified: bool
+    lock_sha256: str | None
+    reference_schema_exists: bool
+    experiment_id: str | None
+    errors: tuple[str, ...] = field(default_factory=tuple)
+    warnings: tuple[str, ...] = field(default_factory=tuple)
+
+    @property
+    def is_ready_for_inference(self) -> bool:
+        """Return True iff the frozen model, lock, metadata, and reference schema all verify."""
+        return (
+            self.model_exists
+            and self.model_hash_verified
+            and self.metadata_verified
+            and self.lock_verified
+            and self.reference_schema_exists
+            and not self.errors
+        )
+
+
+def assert_non_test_path(path: Path | str) -> Path:
+    """Strictly refuse any file path targeting the locked ``test.csv`` dataset."""
+    candidate = Path(path)
+    normalized = str(candidate).replace("\\", "/").lower()
+    if candidate.name.lower() == "test.csv" or normalized.endswith("/test.csv"):
+        raise PermissionError(
+            "Phase 09 governance forbids loading or inspecting data/processed/test.csv."
+        )
+    return candidate
+
+
+def compute_file_sha256(path: Path) -> str:
+    """Compute lowercase hexadecimal SHA-256 checksum of an existing file."""
+    assert_non_test_path(path)
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def resolve_project_root(project_root: Path | None = None) -> Path:
+    """Return resolved project root directory."""
+    return (project_root or get_project_root()).resolve()
+
+
+def resolve_final_model_path(
+    project_root: Path | None = None,
+    *,
+    model_path_override: Path | None = None,
+) -> Path:
+    """Resolve ``models/final_model.joblib`` (or ``CARDEKHO_MODEL_PATH`` override if set)."""
+    if model_path_override is not None:
+        return assert_non_test_path(Path(model_path_override)).resolve()
+    env_override = os.getenv("CARDEKHO_MODEL_PATH")
+    if env_override and env_override.strip():
+        return assert_non_test_path(Path(env_override.strip())).resolve()
+    root = resolve_project_root(project_root)
+    return (root / "models" / FINAL_MODEL_FILENAME).resolve()
+
+
+def verify_artifact_integrity(
+    project_root: Path | None = None,
+    *,
+    model_path_override: Path | None = None,
+    expected_model_sha256: str = EXPECTED_FINAL_MODEL_SHA256,
+    expected_metadata_sha256: str = EXPECTED_FINAL_METADATA_SHA256,
+    expected_lock_sha256: str = EXPECTED_SELECTION_LOCK_SHA256,
+) -> ArtifactIntegrityReport:
+    """Inspect and cryptographically verify Phase 07 model, metadata, lock, and app schema."""
+    root = resolve_project_root(project_root)
+    model_path = resolve_final_model_path(root, model_path_override=model_path_override)
+    metadata_path = (root / "models" / FINAL_MODEL_METADATA_FILENAME).resolve()
+    lock_path = (root / "models" / MODEL_SELECTION_LOCK_FILENAME).resolve()
+    ref_schema_path = (root / REFERENCE_SCHEMA_REL_PATH).resolve()
+
+    errors: list[str] = []
+    warnings: list[str] = []
+
+    metadata_verified = False
+    metadata_sha256: str | None = None
+    experiment_id: str | None = None
+    if not metadata_path.exists():
+        errors.append(f"Missing final model metadata JSON: {metadata_path}")
+    else:
+        try:
+            metadata_sha256 = compute_file_sha256(metadata_path)
+            metadata = load_json(metadata_path)
+            verify_final_metadata(metadata)
+            experiment_id = str(metadata.get("experiment_id"))
+            if experiment_id != EXPECTED_EXPERIMENT_ID:
+                errors.append(
+                    f"Unexpected final model experiment_id '{experiment_id}' "
+                    f"(expected '{EXPECTED_EXPERIMENT_ID}')."
+                )
+            elif metadata_sha256 != expected_metadata_sha256:
+                errors.append(
+                    "final_model_metadata.json SHA-256 mismatch: "
+                    f"got {metadata_sha256}, expected {expected_metadata_sha256}."
+                )
+            else:
+                metadata_verified = True
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"Invalid final_model_metadata.json: {exc}")
+
+    lock_verified = False
+    lock_sha256: str | None = None
+    if not lock_path.exists():
+        errors.append(f"Missing model selection lock JSON: {lock_path}")
+    else:
+        try:
+            lock_sha256 = compute_file_sha256(lock_path)
+            lock_payload = load_selection_lock(lock_path)
+            if str(lock_payload.get("selected_experiment_id")) != EXPECTED_EXPERIMENT_ID:
+                errors.append(
+                    "model_selection_lock.json selected_experiment_id mismatch: "
+                    f"{lock_payload.get('selected_experiment_id')}."
+                )
+            elif lock_sha256 != expected_lock_sha256:
+                errors.append(
+                    "model_selection_lock.json SHA-256 mismatch: "
+                    f"got {lock_sha256}, expected {expected_lock_sha256}."
+                )
+            else:
+                lock_verified = True
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"Invalid model_selection_lock.json: {exc}")
+
+    model_exists = model_path.exists()
+    model_sha256: str | None = None
+    model_hash_verified = False
+    if not model_exists:
+        errors.append(
+            f"Final model binary not found at '{model_path}'. Because '.joblib' binaries are "
+            "ignored in Git, ensure 'models/final_model.joblib' is present locally or set "
+            "CARDEKHO_MODEL_PATH."
+        )
+    else:
+        model_sha256 = compute_file_sha256(model_path)
+        if model_sha256 != expected_model_sha256:
+            errors.append(
+                "Final model binary SHA-256 verification failed: "
+                f"got {model_sha256}, expected {expected_model_sha256}."
+            )
+        else:
+            model_hash_verified = True
+
+    ref_exists = ref_schema_path.exists()
+    if not ref_exists:
+        warnings.append(f"Reference schema JSON missing at {ref_schema_path}.")
+
+    return ArtifactIntegrityReport(
+        model_path=model_path,
+        metadata_path=metadata_path,
+        lock_path=lock_path,
+        reference_schema_path=ref_schema_path,
+        model_exists=model_exists,
+        model_sha256=model_sha256,
+        model_hash_verified=model_hash_verified,
+        metadata_verified=metadata_verified,
+        metadata_sha256=metadata_sha256,
+        lock_verified=lock_verified,
+        lock_sha256=lock_sha256,
+        reference_schema_exists=ref_exists,
+        experiment_id=experiment_id,
+        errors=tuple(errors),
+        warnings=tuple(warnings),
+    )
+
+
+def load_final_model_verified(
+    project_root: Path | None = None,
+    *,
+    model_path_override: Path | None = None,
+) -> tuple[Any, dict[str, Any], ArtifactIntegrityReport]:
+    """Verify integrity checksums and load the read-only ``models/final_model.joblib`` bundle."""
+    report = verify_artifact_integrity(
+        project_root=project_root,
+        model_path_override=model_path_override,
+    )
+    if not report.model_exists:
+        raise FileNotFoundError(
+            report.errors[0] if report.errors else f"Model missing: {report.model_path}"
+        )
+    if not (report.model_hash_verified and report.metadata_verified and report.lock_verified):
+        raise ArtifactIntegrityError(" | ".join(report.errors))
+
+    fitted_model = joblib.load(report.model_path)
+    metadata = load_json(report.metadata_path)
+    verify_final_metadata(metadata)
+
+    expected_cols = list(DOMAIN_FEATURE_COLUMNS)
+    model_cols = list(getattr(fitted_model, "feature_names_in_", []))
+    if model_cols != expected_cols:
+        raise ArtifactIntegrityError(
+            f"Loaded model expected predictor schema mismatch: {model_cols} != {expected_cols}"
+        )
+    if not hasattr(fitted_model, "predict"):
+        raise ArtifactIntegrityError(
+            "Loaded artifact does not expose a callable .predict() method."
+        )
+
+    return fitted_model, metadata, report
+
+
+def load_reference_schema(project_root: Path | None = None) -> dict[str, Any]:
+    """Load the precomputed non-test UI reference schema JSON with basic validation."""
+    root = resolve_project_root(project_root)
+    schema_path = root / REFERENCE_SCHEMA_REL_PATH
+    assert_non_test_path(schema_path)
+    schema = load_json(schema_path)
+    required_keys = (
+        "approved_predictor_columns",
+        "brands",
+        "brand_to_models",
+        "categorical_options",
+        "numeric_bounds",
+        "model_profiles",
+    )
+    missing = [k for k in required_keys if k not in schema]
+    if missing:
+        raise ValueError(f"Reference schema JSON missing required keys: {missing}")
+    if list(schema["approved_predictor_columns"]) != list(DOMAIN_FEATURE_COLUMNS):
+        raise ValueError("Reference schema approved_predictor_columns mismatch.")
+    return schema
+
+
+def build_reference_schema_from_non_test_splits(
+    project_root: Path | None = None,
+    *,
+    write_path: Path | None = None,
+) -> dict[str, Any]:
+    """Build ``configs/app_reference_schema.json`` strictly from ``train.csv`` + ``validation.csv``.
+
+    Explicitly verifies non-test SHA-256 hashes and refuses any path to ``test.csv``.
+    """
+    root = resolve_project_root(project_root)
+    train_path = assert_non_test_path(root / "data" / "processed" / "train.csv")
+    val_path = assert_non_test_path(root / "data" / "processed" / "validation.csv")
+    if not train_path.exists() or not val_path.exists():
+        raise FileNotFoundError(
+            "Non-test splits train.csv / validation.csv are required to build schema."
+        )
+
+    if compute_file_sha256(train_path) != EXPECTED_TRAIN_SHA256:
+        raise ArtifactIntegrityError("train.csv SHA-256 mismatch while building reference schema.")
+    if compute_file_sha256(val_path) != EXPECTED_VALIDATION_SHA256:
+        raise ArtifactIntegrityError(
+            "validation.csv SHA-256 mismatch while building reference schema."
+        )
+
+    train_df = pd.read_csv(train_path)
+    val_df = pd.read_csv(val_path)
+    combined = pd.concat([train_df, val_df], axis=0, ignore_index=True)
+
+    brands = sorted(combined["brand"].dropna().astype(str).unique().tolist())
+    brand_to_models: dict[str, list[str]] = {}
+    for b in brands:
+        models = sorted(
+            combined.loc[combined["brand"] == b, "model"].dropna().astype(str).unique().tolist()
+        )
+        brand_to_models[b] = models
+
+    categorical_options = {
+        "seller_type": sorted(combined["seller_type"].dropna().astype(str).unique().tolist()),
+        "fuel_type": sorted(combined["fuel_type"].dropna().astype(str).unique().tolist()),
+        "transmission_type": sorted(
+            combined["transmission_type"].dropna().astype(str).unique().tolist()
+        ),
+        "seats": sorted(int(v) for v in combined["seats"].dropna().astype(int).unique().tolist()),
+    }
+
+    numeric_bounds: dict[str, dict[str, float]] = {}
+    for col in ("vehicle_age", "km_driven", "mileage", "engine", "max_power", "seats"):
+        series = combined[col].dropna().astype(float)
+        numeric_bounds[col] = {
+            "min": float(series.min()),
+            "p01": float(series.quantile(0.01)),
+            "p05": float(series.quantile(0.05)),
+            "median": float(series.median()),
+            "p95": float(series.quantile(0.95)),
+            "p99": float(series.quantile(0.99)),
+            "max": float(series.max()),
+        }
+
+    model_profiles: dict[str, dict[str, Any]] = {}
+    for (b, m), grp in combined.groupby(["brand", "model"], sort=True):
+        key = f"{b}||{m}"
+        model_profiles[key] = {
+            "brand": str(b),
+            "model": str(m),
+            "n_listings": int(len(grp)),
+            "vehicle_age": int(round(float(grp["vehicle_age"].median()))),
+            "km_driven": int(round(float(grp["km_driven"].median()))),
+            "mileage": round(float(grp["mileage"].median()), 2),
+            "engine": int(round(float(grp["engine"].median()))),
+            "max_power": round(float(grp["max_power"].median()), 1),
+            "seats": int(grp["seats"].dropna().mode().iloc[0])
+            if not grp["seats"].dropna().empty
+            else 5,
+            "fuel_type": str(grp["fuel_type"].mode().iloc[0]),
+            "transmission_type": str(grp["transmission_type"].mode().iloc[0]),
+            "seller_type": str(grp["seller_type"].mode().iloc[0]),
+        }
+
+    presets: list[dict[str, Any]] = []
+    for label, b, m in (
+        ("Popular Budget Hatchback (Maruti Swift)", "Maruti", "Swift"),
+        ("Mid-Size Family SUV (Hyundai Creta)", "Hyundai", "Creta"),
+        ("Luxury Automatic Sedan (BMW 3 Series)", "BMW", "3"),
+    ):
+        prof = model_profiles.get(f"{b}||{m}")
+        if prof is not None:
+            presets.append(
+                {
+                    "label": label,
+                    "inputs": {col: prof[col] for col in DOMAIN_FEATURE_COLUMNS},
+                }
+            )
+
+    schema: dict[str, Any] = {
+        "schema_version": "1.0.0",
+        "source_partitions": ["data/processed/train.csv", "data/processed/validation.csv"],
+        "source_row_count": int(len(combined)),
+        "test_csv_accessed": False,
+        "approved_predictor_columns": list(DOMAIN_FEATURE_COLUMNS),
+        "brands": brands,
+        "brand_to_models": brand_to_models,
+        "categorical_options": categorical_options,
+        "numeric_bounds": numeric_bounds,
+        "model_profiles": model_profiles,
+        "sample_presets": presets,
+    }
+
+    target_path = write_path or (root / REFERENCE_SCHEMA_REL_PATH)
+    save_json(schema, target_path, indent=2)
+    return schema
+
+
+def load_approved_report_csv(
+    relative_path: str | Path,
+    *,
+    project_root: Path | None = None,
+    required_columns: Sequence[str] | None = None,
+    allow_empty: bool = False,
+) -> pd.DataFrame:
+    """Load an approved Phase 02–08 report CSV after checking existence and required columns."""
+    root = resolve_project_root(project_root)
+    rel = Path(str(relative_path))
+    assert_non_test_path(rel)
+    full_path = (
+        (root / "reports" / rel).resolve() if rel.parts[0] != "reports" else (root / rel).resolve()
+    )
+    assert_non_test_path(full_path)
+
+    if not full_path.exists():
+        raise FileNotFoundError(f"Approved report CSV not found: {full_path}")
+
+    df = pd.read_csv(full_path)
+    if not allow_empty and df.empty:
+        raise ValueError(f"Approved report CSV is empty: {full_path}")
+
+    norm_key = str(rel).replace("\\", "/")
+    if norm_key.startswith("reports/"):
+        norm_key = norm_key[len("reports/") :]
+    expected_cols = (
+        tuple(required_columns)
+        if required_columns is not None
+        else APPROVED_REPORT_SCHEMAS.get(norm_key, ())
+    )
+    if expected_cols:
+        missing = [c for c in expected_cols if c not in df.columns]
+        if missing:
+            raise ValueError(f"Report CSV '{norm_key}' is missing required column(s): {missing}")
+    return df
+
+
+def load_approved_report_md(
+    relative_path: str | Path,
+    *,
+    project_root: Path | None = None,
+) -> str:
+    """Load an approved Phase 01–08 Markdown report with explicit existence guard."""
+    root = resolve_project_root(project_root)
+    rel = Path(str(relative_path))
+    assert_non_test_path(rel)
+    full_path = (
+        (root / "reports" / rel).resolve() if rel.parts[0] != "reports" else (root / rel).resolve()
+    )
+    if not full_path.exists():
+        raise FileNotFoundError(f"Approved report document not found: {full_path}")
+    return full_path.read_text(encoding="utf-8")
+
+
+def get_figure_path(
+    filename: str,
+    *,
+    project_root: Path | None = None,
+) -> Path:
+    """Resolve and validate an approved PNG figure under ``reports/figures/``."""
+    assert_non_test_path(filename)
+    root = resolve_project_root(project_root)
+    fig_path = (root / "reports" / "figures" / filename).resolve()
+    if not fig_path.exists():
+        raise FileNotFoundError(f"Approved report figure not found: {fig_path}")
+    return fig_path
+
+
+def verify_all_approved_reports_available(
+    project_root: Path | None = None,
+) -> dict[str, bool]:
+    """Return availability status across all registered report CSVs without crashing."""
+    status: dict[str, bool] = {}
+    for rel_path in APPROVED_REPORT_SCHEMAS:
+        try:
+            load_approved_report_csv(rel_path, project_root=project_root)
+            status[rel_path] = True
+        except Exception:  # noqa: BLE001
+            status[rel_path] = False
+    return status
+
+
+def get_metadata_metric_snapshot(metadata: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    """Extract clean CV, Validation, and Test metric dictionaries from verified metadata."""
+    return {
+        "cv": dict(metadata.get("cv_metrics", {})),
+        "validation": dict(metadata.get("validation_metrics", {})),
+        "test": dict(metadata.get("final_test_metrics", {})),
+    }

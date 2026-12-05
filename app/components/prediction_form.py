@@ -1,0 +1,448 @@
+"""Stateful Live Price Prediction form, dependent Brand-Model controls, and result panel."""
+
+from __future__ import annotations
+
+import html
+from collections.abc import Mapping, MutableMapping
+from typing import Any
+
+import pandas as pd
+import streamlit as st
+
+from app.components.charts import (
+    cached_integrity_status,
+    cached_load_final_model,
+    cached_reference_schema,
+)
+from app.components.metric_cards import render_caution
+from cardekho.app_validation import (
+    PredictionResult,
+    format_inr,
+    get_models_for_brand,
+    predict_vehicle_price,
+    resolve_brand_model_selection,
+    validate_vehicle_inputs,
+)
+
+PRED_STATE_KEYS = (
+    "pred_brand",
+    "pred_model",
+    "pred_vehicle_age",
+    "pred_km_driven",
+    "pred_seller_type",
+    "pred_fuel_type",
+    "pred_transmission_type",
+    "pred_mileage",
+    "pred_engine",
+    "pred_max_power",
+    "pred_seats",
+    "pred_asking_price",
+    "pred_use_asking",
+    "pred_last_result",
+)
+
+
+def _get_default_inputs(reference_schema: Mapping[str, Any]) -> dict[str, Any]:
+    """Return clean default form inputs anchored to the primary Maruti Swift preset."""
+    presets = reference_schema.get("sample_presets", [])
+    if presets:
+        return dict(presets[0]["inputs"])
+
+    brands = reference_schema.get("brands", ["Maruti"])
+    brand = brands[0]
+    models = get_models_for_brand(brand, reference_schema)
+    model = models[0] if models else "Swift"
+    return {
+        "brand": brand,
+        "model": model,
+        "vehicle_age": 5,
+        "km_driven": 45000,
+        "seller_type": "Dealer",
+        "fuel_type": "Petrol",
+        "transmission_type": "Manual",
+        "mileage": 20.4,
+        "engine": 1197,
+        "max_power": 81.8,
+        "seats": 5,
+    }
+
+
+def init_prediction_state(
+    state: MutableMapping[str, Any],
+    reference_schema: Mapping[str, Any],
+) -> None:
+    """Initialize all Live Price Prediction session keys if unset."""
+    defaults = _get_default_inputs(reference_schema)
+    key_map = {
+        "pred_brand": defaults["brand"],
+        "pred_model": defaults["model"],
+        "pred_vehicle_age": int(defaults["vehicle_age"]),
+        "pred_km_driven": int(defaults["km_driven"]),
+        "pred_seller_type": defaults["seller_type"],
+        "pred_fuel_type": defaults["fuel_type"],
+        "pred_transmission_type": defaults["transmission_type"],
+        "pred_mileage": float(defaults["mileage"]),
+        "pred_engine": int(defaults["engine"]),
+        "pred_max_power": float(defaults["max_power"]),
+        "pred_seats": int(defaults["seats"]),
+        "pred_asking_price": 500000,
+        "pred_use_asking": False,
+        "pred_last_result": None,
+    }
+    for k, v in key_map.items():
+        if k not in state:
+            state[k] = v
+    sync_brand_model_state(state, reference_schema)
+
+
+def sync_brand_model_state(
+    state: MutableMapping[str, Any],
+    reference_schema: Mapping[str, Any],
+) -> str | None:
+    """Ensure ``pred_model`` is compatible with ``pred_brand`` and return reset notice."""
+    brand = str(state["pred_brand"]) if "pred_brand" in state else ""
+    current_model = state["pred_model"] if "pred_model" in state else None
+    resolved_model, was_reset, note = resolve_brand_model_selection(
+        brand,
+        str(current_model) if current_model is not None else None,
+        reference_schema,
+    )
+    if was_reset and resolved_model:
+        state["pred_model"] = resolved_model
+        state["pred_last_result"] = None
+    return note
+
+
+def apply_inputs_to_state(
+    state: MutableMapping[str, Any],
+    inputs: Mapping[str, Any],
+) -> None:
+    """Populate form state from a preset or reference model profile."""
+    state["pred_brand"] = str(inputs["brand"])
+    state["pred_model"] = str(inputs["model"])
+    state["pred_vehicle_age"] = int(inputs["vehicle_age"])
+    state["pred_km_driven"] = int(inputs["km_driven"])
+    state["pred_seller_type"] = str(inputs["seller_type"])
+    state["pred_fuel_type"] = str(inputs["fuel_type"])
+    state["pred_transmission_type"] = str(inputs["transmission_type"])
+    state["pred_mileage"] = float(inputs["mileage"])
+    state["pred_engine"] = int(inputs["engine"])
+    state["pred_max_power"] = float(inputs["max_power"])
+    state["pred_seats"] = int(inputs["seats"])
+    state["pred_last_result"] = None
+
+
+def reset_prediction_state(
+    state: MutableMapping[str, Any],
+    reference_schema: Mapping[str, Any],
+) -> None:
+    """Restore all prediction inputs and cleared output back to clean initial defaults."""
+    defaults = _get_default_inputs(reference_schema)
+    apply_inputs_to_state(state, defaults)
+    state["pred_asking_price"] = 500000
+    state["pred_use_asking"] = False
+    state["pred_last_result"] = None
+
+
+def _render_prediction_output(result: PredictionResult) -> None:
+    """Render formatted INR valuation result panel, cohort context, and disclaimers."""
+    st.markdown(
+        "<div class='prediction-result-panel'>"
+        "<div class='chapter-eyebrow'>Model-Estimated Valuation (P07-TUNED-XGB-T012)</div>"
+        f"<div class='prediction-price'>{html.escape(result.formatted_price_inr)} "
+        f"<span style='font-size:1.15rem; font-weight:600; color:#475569;'>"
+        f"({html.escape(result.formatted_compact_inr)})</span></div>"
+        "<div style='color:#334155; font-size:0.93rem;'>"
+        "Point estimate produced directly by the frozen <code>XGBRegressor</code> pipeline "
+        "(<code>log1p</code> / <code>expm1</code>) from the 11 approved predictors. "
+        "This is a statistical estimate, not a guaranteed transaction or dealer quote."
+        "</div></div>",
+        unsafe_allow_html=True,
+    )
+
+    if result.asking_price_inr is not None and result.pct_deviation is not None:
+        sig = str(result.pricing_signal_label)
+        sig_desc = {
+            "below_reference": (
+                "Below -15% reference band (model-estimated lower asking price — "
+                "inspect condition carefully)"
+            ),
+            "near_reference": (
+                "Within ±15% reference band (aligned with specification-based model estimate)"
+            ),
+            "above_reference": (
+                "Above +15% reference band (asking price exceeds model point estimate by >15%)"
+            ),
+        }.get(sig, sig)
+        st.info(
+            f"**Asking Price Comparison (`{format_inr(result.asking_price_inr, decimals=0)}`):** "
+            f"Deviation = `{result.pct_deviation:+.2f}%` · Signal: **`{sig}`** — {sig_desc}."
+        )
+
+    c1, c2 = st.columns(2)
+    with c1:
+        st.markdown("#### Vehicle Input Summary")
+        summary_rows = [
+            {"Predictor": k, "Entered Value": str(v)} for k, v in result.input_summary.items()
+        ]
+        st.dataframe(pd.DataFrame(summary_rows), use_container_width=True, hide_index=True)
+
+    with c2:
+        st.markdown("#### Reference Cohort Error & Top Drivers")
+        if result.age_band_context:
+            ctx = result.age_band_context
+            cohort_mae = format_inr(ctx["test_mae_inr"], decimals=0)
+            st.markdown(
+                f"- **Relevant Age Cohort (`{ctx['age_band']}`):** Historical Test MdAPE was "
+                f"**{ctx['test_mdape_pct']:.2f}%** (Test MAE **{cohort_mae}**); "
+                f"non-test OOF/Val MdAPE was **{ctx['oof_val_mdape_pct']:.2f}%**. "
+                "Individual vehicle dispersion varies substantially by unobserved condition "
+                "and price tier."
+            )
+        st.markdown(
+            "- **Top Global Model Drivers (Phase 08 SHAP / Permutation):** "
+            "`max_power` (`0.304` log1p), `vehicle_age` (`0.244`), `engine` (`0.116`), "
+            "`km_driven` (`0.047`), and `transmission_type` (`0.045`)."
+        )
+
+    render_caution(
+        "Important Valuation Disclaimer",
+        "The CarDekho dataset does not include physical body/interior condition, accident or "
+        "insurance history, service maintenance records, city/state registration location, "
+        "trim-level optional equipment, or verified offline transaction prices. Treat this output "
+        "strictly as a specification-based analytical reference.",
+    )
+
+
+def render_live_prediction_section() -> None:
+    """Render the complete interactive Chapter 10 prediction form and output view."""
+    try:
+        schema = cached_reference_schema()
+    except Exception as exc:  # noqa: BLE001
+        st.error(f"Could not load UI reference schema: {exc}")
+        return
+
+    integrity = cached_integrity_status()
+    if not integrity.is_ready_for_inference:
+        st.error(
+            "The locked final model artifact (`models/final_model.joblib`) failed availability or "
+            "integrity verification, so live inference is temporarily disabled."
+        )
+        for err in integrity.errors:
+            st.warning(err)
+        st.info(
+            "See `README.md` and `docs/USER_GUIDE.md` for verified local setup and artifact "
+            "placement instructions. Chapters 01-09 and 11 remain fully interactive."
+        )
+        return
+
+    init_prediction_state(st.session_state, schema)
+    bounds = schema["numeric_bounds"]
+    cat_opts = schema["categorical_options"]
+    brands: list[str] = list(schema["brands"])
+
+    # Quick Presets & Reset bar
+    st.markdown("#### Quick Presets & Controls")
+    presets = schema.get("sample_presets", [])
+    ctrl_cols = st.columns([2, 2, 2, 1.4])
+    for idx, preset in enumerate(presets[:3]):
+        with ctrl_cols[idx]:
+            if st.button(
+                preset["label"],
+                key=f"_preset_btn_{idx}",
+                use_container_width=True,
+            ):
+                apply_inputs_to_state(st.session_state, preset["inputs"])
+                st.rerun()
+    with ctrl_cols[3]:
+        if st.button("Reset Inputs", key="_reset_pred_btn", use_container_width=True):
+            reset_prediction_state(st.session_state, schema)
+            st.rerun()
+
+    st.markdown("<div class='section-spacer'></div>", unsafe_allow_html=True)
+
+    # Dependent Brand -> Model selector outside form so brand updates valid models
+    st.markdown("#### 1. Vehicle Identity (Dependent Brand & Model Selection)")
+    id_c1, id_c2, id_c3 = st.columns([2.2, 2.2, 1.6])
+    with id_c1:
+        selected_brand = st.selectbox(
+            "Brand",
+            options=brands,
+            key="pred_brand",
+            help="Selecting a brand filters available models to verified dataset pairs.",
+        )
+
+    reset_notice = sync_brand_model_state(st.session_state, schema)
+    valid_models = get_models_for_brand(selected_brand, schema)
+
+    with id_c2:
+        selected_model = st.selectbox(
+            "Model",
+            options=valid_models,
+            key="pred_model",
+            help="Only models paired with the chosen brand in non-test reference data are listed.",
+        )
+
+    with id_c3:
+        st.markdown("<div style='height:1.72rem;'></div>", unsafe_allow_html=True)
+        prof_key = f"{selected_brand}||{selected_model}"
+        if st.button(
+            "Fill Typical Specs",
+            key="_fill_model_profile_btn",
+            use_container_width=True,
+            help="Populate medians for this model (age, engine, power, mileage, fuel, gear).",
+        ):
+            prof = schema.get("model_profiles", {}).get(prof_key)
+            if prof:
+                apply_inputs_to_state(st.session_state, prof)
+                st.rerun()
+
+    if reset_notice:
+        st.info(reset_notice)
+
+    st.markdown("#### 2. Usage, Powertrain & Technical Specifications")
+    col_a, col_b, col_c = st.columns(3)
+
+    with col_a:
+        age_max = int(bounds["vehicle_age"]["max"])
+        age_med = int(bounds["vehicle_age"]["median"])
+        st.number_input(
+            "Vehicle Age (years)",
+            min_value=-1,
+            max_value=50,
+            step=1,
+            key="pred_vehicle_age",
+            help=f"Observed range: 0 to {age_max} years (median {age_med}).",
+        )
+        km_p01 = int(bounds["km_driven"]["p01"])
+        km_p99 = int(bounds["km_driven"]["p99"])
+        st.number_input(
+            "Kilometres Driven (km)",
+            min_value=-1000,
+            max_value=6_000_000,
+            step=1000,
+            key="pred_km_driven",
+            help=f"Typical 1%-99% range: {km_p01:,}–{km_p99:,} km.",
+        )
+        st.selectbox(
+            "Seller Type",
+            options=list(cat_opts["seller_type"]),
+            key="pred_seller_type",
+        )
+        st.selectbox(
+            "Number of Seats",
+            options=[int(s) for s in cat_opts["seats"]],
+            key="pred_seats",
+        )
+
+    with col_b:
+        st.selectbox(
+            "Fuel Type",
+            options=list(cat_opts["fuel_type"]),
+            key="pred_fuel_type",
+        )
+        st.selectbox(
+            "Transmission Type",
+            options=list(cat_opts["transmission_type"]),
+            key="pred_transmission_type",
+        )
+        mil_p01 = bounds["mileage"]["p01"]
+        mil_p99 = bounds["mileage"]["p99"]
+        st.number_input(
+            "Mileage (km/l or km/kg)",
+            min_value=0.0,
+            max_value=70.0,
+            step=0.2,
+            format="%.2f",
+            key="pred_mileage",
+            help=f"Observed 1%-99% range: {mil_p01:.1f}–{mil_p99:.1f}.",
+        )
+
+    with col_c:
+        eng_p01 = int(bounds["engine"]["p01"])
+        eng_p99 = int(bounds["engine"]["p99"])
+        st.number_input(
+            "Engine Capacity (cc)",
+            min_value=0,
+            max_value=9000,
+            step=50,
+            key="pred_engine",
+            help=f"Observed 1%-99% range: {eng_p01:,}–{eng_p99:,} cc.",
+        )
+        pwr_p01 = bounds["max_power"]["p01"]
+        pwr_p99 = bounds["max_power"]["p99"]
+        st.number_input(
+            "Maximum Power (BHP)",
+            min_value=0.0,
+            max_value=1200.0,
+            step=2.0,
+            format="%.1f",
+            key="pred_max_power",
+            help=f"Observed 1%-99% range: {pwr_p01:.1f}–{pwr_p99:.1f} BHP.",
+        )
+        use_asking = st.checkbox(
+            "Compare with a seller's asking price (optional)",
+            key="pred_use_asking",
+        )
+        asking_val: float | None = None
+        if use_asking:
+            asking_val = float(
+                st.number_input(
+                    "Seller Asking Price (INR)",
+                    min_value=10_000,
+                    max_value=100_000_000,
+                    step=10_000,
+                    key="pred_asking_price",
+                )
+            )
+
+    payload = {
+        "brand": st.session_state["pred_brand"],
+        "model": st.session_state["pred_model"],
+        "vehicle_age": st.session_state["pred_vehicle_age"],
+        "km_driven": st.session_state["pred_km_driven"],
+        "seller_type": st.session_state["pred_seller_type"],
+        "fuel_type": st.session_state["pred_fuel_type"],
+        "transmission_type": st.session_state["pred_transmission_type"],
+        "mileage": st.session_state["pred_mileage"],
+        "engine": st.session_state["pred_engine"],
+        "max_power": st.session_state["pred_max_power"],
+        "seats": st.session_state["pred_seats"],
+    }
+
+    validation = validate_vehicle_inputs(payload, schema)
+
+    if not validation.is_valid:
+        for err in validation.errors:
+            st.error(err)
+    elif validation.warnings:
+        for warn in validation.warnings:
+            st.warning(warn)
+
+    predict_clicked = st.button(
+        "Estimate Selling Price (INR)",
+        type="primary",
+        disabled=not validation.is_valid,
+        use_container_width=True,
+        key="_run_predict_btn",
+    )
+
+    if predict_clicked and validation.is_valid and validation.cleaned_df is not None:
+        try:
+            model, _, _ = cached_load_final_model()
+            result = predict_vehicle_price(
+                model,
+                validation.cleaned_df,
+                warnings=validation.warnings,
+                asking_price_inr=asking_val,
+            )
+            st.session_state["pred_last_result"] = result
+        except Exception as exc:  # noqa: BLE001
+            st.error(f"Prediction failed safely: {exc}")
+            st.session_state["pred_last_result"] = None
+
+    last_result = (
+        st.session_state["pred_last_result"] if "pred_last_result" in st.session_state else None
+    )
+    if isinstance(last_result, PredictionResult):
+        _render_prediction_output(last_result)

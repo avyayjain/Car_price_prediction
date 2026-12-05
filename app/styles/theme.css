@@ -1,0 +1,256 @@
+/* Editorial Presentation Theme — CarDekho Used-Car Price Intelligence */
+
+:root {
+    --ink-primary: #0F172A;
+    --ink-secondary: #334155;
+    --ink-muted: #64748B;
+    --surface-page: #F8FAFC;
+    --surface-card: #FFFFFF;
+    --surface-subtle: #F1F5F9;
+    --border-hairline: #E2E8F0;
+    --accent-primary: #1D4ED8;
+    --accent-teal: #0F766E;
+    --accent-amber: #B45309;
+    --accent-soft: #EFF6FF;
+}
+
+/* Global typography & spacing */
+html, body, [class*="css"] {
+    font-family: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+    color: var(--ink-primary);
+}
+
+.stApp {
+    background-color: var(--surface-page);
+}
+
+.block-container {
+    max-width: 1120px;
+    padding-top: 2.25rem;
+    padding-bottom: 3rem;
+}
+
+/* Focus / Distraction-Free Presentation Mode */
+.focus-mode-active [data-testid="stSidebar"] {
+    display: none;
+}
+
+/* Editorial Hero & Chapter Headers */
+.hero-eyebrow {
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent-primary);
+    margin-bottom: 0.6rem;
+}
+
+.hero-title {
+    font-size: clamp(2.05rem, 3.8vw, 3.0rem);
+    font-weight: 800;
+    line-height: 1.12;
+    letter-spacing: -0.025em;
+    color: var(--ink-primary);
+    margin: 0 0 0.85rem 0;
+}
+
+.hero-subtitle {
+    font-size: 1.15rem;
+    line-height: 1.6;
+    color: var(--ink-secondary);
+    max-width: 52rem;
+    margin-bottom: 1.75rem;
+}
+
+.chapter-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: var(--accent-primary);
+    margin-bottom: 0.45rem;
+}
+
+.chapter-title {
+    font-size: clamp(1.65rem, 2.8vw, 2.35rem);
+    font-weight: 800;
+    line-height: 1.18;
+    letter-spacing: -0.02em;
+    color: var(--ink-primary);
+    margin: 0 0 0.65rem 0;
+}
+
+.chapter-lead {
+    font-size: 1.04rem;
+    line-height: 1.65;
+    color: var(--ink-secondary);
+    max-width: 50rem;
+    margin-bottom: 1.25rem;
+}
+
+/* Editorial Metric Strip (restrained hairline styling) */
+.kpi-card {
+    background: var(--surface-card);
+    border: 1px solid var(--border-hairline);
+    border-radius: 10px;
+    padding: 1rem 1.1rem;
+    height: 100%;
+}
+
+.kpi-scope-badge {
+    display: inline-block;
+    font-size: 0.67rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 0.14rem 0.48rem;
+    border-radius: 999px;
+    margin-bottom: 0.45rem;
+}
+
+.scope-test {
+    background: #ECFDF5;
+    color: #065F46;
+}
+
+.scope-val {
+    background: #EFF6FF;
+    color: #1E40AF;
+}
+
+.scope-cv {
+    background: #F1F5F9;
+    color: #334155;
+}
+
+.scope-data {
+    background: #FEF3C7;
+    color: #92400E;
+}
+
+.kpi-label {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--ink-muted);
+    margin-bottom: 0.25rem;
+}
+
+.kpi-value {
+    font-size: 1.52rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--ink-primary);
+    line-height: 1.2;
+}
+
+.kpi-note {
+    font-size: 0.78rem;
+    color: var(--ink-muted);
+    margin-top: 0.3rem;
+    line-height: 1.35;
+}
+
+/* Callouts & Key Takeaways */
+.takeaway-box {
+    background: var(--surface-card);
+    border-left: 4px solid var(--accent-primary);
+    border-top: 1px solid var(--border-hairline);
+    border-right: 1px solid var(--border-hairline);
+    border-bottom: 1px solid var(--border-hairline);
+    border-radius: 0 10px 10px 0;
+    padding: 1rem 1.2rem;
+    margin: 1.4rem 0;
+}
+
+.takeaway-title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent-primary);
+    margin-bottom: 0.35rem;
+}
+
+.caution-box {
+    background: #FFFBEB;
+    border-left: 4px solid var(--accent-amber);
+    border-top: 1px solid #FDE68A;
+    border-right: 1px solid #FDE68A;
+    border-bottom: 1px solid #FDE68A;
+    border-radius: 0 10px 10px 0;
+    padding: 0.95rem 1.15rem;
+    margin: 1rem 0;
+    color: #78350F;
+    font-size: 0.93rem;
+    line-height: 1.55;
+}
+
+/* Prediction Hero Result */
+.prediction-result-panel {
+    background: linear-gradient(135deg, #FFFFFF 0%, #EFF6FF 100%);
+    border: 1px solid #BFDBFE;
+    border-radius: 12px;
+    padding: 1.4rem 1.5rem;
+    margin: 1rem 0;
+}
+
+.prediction-price {
+    font-size: clamp(2.0rem, 3.6vw, 2.75rem);
+    font-weight: 800;
+    color: #0F172A;
+    letter-spacing: -0.025em;
+    margin: 0.25rem 0;
+}
+
+/* Editorial Story Grid on Landing */
+.chapter-index-item {
+    background: var(--surface-card);
+    border: 1px solid var(--border-hairline);
+    border-radius: 8px;
+    padding: 0.75rem 0.9rem;
+    margin-bottom: 0.55rem;
+}
+
+.chapter-index-num {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--accent-primary);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.chapter-index-name {
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: var(--ink-primary);
+}
+
+.chapter-index-desc {
+    font-size: 0.82rem;
+    color: var(--ink-muted);
+    margin-top: 0.15rem;
+}
+
+/* Footer */
+.app-footer {
+    border-top: 1px solid var(--border-hairline);
+    margin-top: 2.5rem;
+    padding-top: 1.15rem;
+    color: var(--ink-muted);
+    font-size: 0.82rem;
+    line-height: 1.55;
+}
+
+/* Section Divider */
+.section-spacer {
+    height: 0.75rem;
+}
+
+/* Prevent awkward table overflow */
+[data-testid="stDataFrame"], [data-testid="stTable"] {
+    max-width: 100%;
+    overflow-x: auto;
+}

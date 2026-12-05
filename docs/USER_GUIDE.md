@@ -1,15 +1,79 @@
 # User Guide — CarDekho Used-Car Price Intelligence
 
-> **Status (Phase 00):** Placeholder created per project directory specification.
-> This guide will be authored during **Phase 09 (Streamlit Application and Final Delivery)** once the interactive application in `app/` is implemented and verified.
+**Application Entrypoint:** [`app/Home.py`](../app/Home.py)
+**Locked Inference Model:** `P07-TUNED-XGB-T012` (`XGBRegressor` · `config_a_baseline` · `log1p` target transform)
 
 ---
 
-## Planned Sections (Phase 09)
+## 1. Launching the Streamlit Web Application
 
-1. Launching the Streamlit Web Application
-2. Single-Vehicle Price Estimation Workflow
-3. Market Pricing Intelligence (Asking Price vs. Estimated Fair Value)
-4. Exploring Depreciation & Brand Resale Trends
-5. Interpreting Model Explanations (SHAP & Feature Drivers)
-6. Input Constraints, Validation Messages & Limitations
+From the repository root using the project's isolated **Python 3.10.17** environment (`.venv-cardekho`):
+
+```powershell
+.\.venv-cardekho\Scripts\python.exe -m streamlit run app/Home.py
+```
+
+By default, Streamlit opens at `http://localhost:8501`. You can also jump directly to any chapter with `?chapter=0` through `?chapter=11` (for example, `?chapter=10` opens **Live Price Prediction**).
+
+---
+
+## 2. Navigating the Presentation (Presentation vs. Explore Mode)
+
+The application is designed as a guided 11-chapter storytelling walkthrough inspired by interactive ML project narratives:
+
+- **Landing Screen (`Overview`):** Introduces the project, verified headline metrics, chapter map, and two direct actions: **Start Presentation →** (Chapter 01) and **Explore Price Predictor** (Chapter 10).
+- **Presentation Mode (Linear Storytelling):** Use the bottom **← Previous** / **Next →** buttons and progress bar to step sequentially from **Chapter 01 (Business Problem)** through **Chapter 11 (Conclusions & Limitations)**.
+- **Explore Mode:** Switch **Navigation Mode** to **Explore** in the sidebar to jump directly to any chapter.
+- **Distraction-Free Presentation View:** Enable **Distraction-free view** in the sidebar to hide the sidebar during academic presentations or live demos; click **Exit Focus View** in the top bar to restore it.
+
+---
+
+## 3. Single-Vehicle Price Estimation (Chapter 10)
+
+### Step-by-Step Workflow
+1. **Select Brand & Model (Dependent Dropdown):** Pick a canonical manufacturer (`31` supported brands). Changing `Brand` automatically filters `Model` options (`120` dataset models) and resets incompatible combinations.
+2. **Optional Quick Presets / Typical Specs:** Click one of the three preset profiles (`Maruti Swift`, `Hyundai Creta`, `BMW 3 Series`) or click **Fill Typical Specs** to load non-test median specifications for the selected model.
+3. **Enter Vehicle Details (11 Approved Predictors):**
+   - `vehicle_age` (whole years, `>= 0`)
+   - `km_driven` (whole kilometres, `>= 0`)
+   - `seller_type` (`Dealer`, `Individual`, `Trustmark Dealer`)
+   - `fuel_type` (`Petrol`, `Diesel`, `CNG`, `LPG`, `Electric`)
+   - `transmission_type` (`Manual`, `Automatic`)
+   - `mileage` (`km/l` or `km/kg`, `> 0`)
+   - `engine` (cc displacement, `> 0`)
+   - `max_power` (BHP, `> 0`)
+   - `seats` (`2, 4, 5, 6, 7, 8, 9`)
+4. **Optional Seller Asking Price Check:** Tick **Compare with a seller's asking price** and enter an INR asking price to compute the Phase 08 model-estimated deviation signal.
+5. **Click `Estimate Selling Price (INR)`** or **`Reset Inputs`** to return to defaults.
+
+### How Prediction Works Under the Hood
+All inputs are validated by [`src/cardekho/app_validation.py`](../src/cardekho/app_validation.py) and passed as an exact 11-column DataFrame to `models/final_model.joblib`'s `.predict()` method (`TransformedTargetRegressor` + `config_a_baseline` `ColumnTransformer` + tuned `XGBRegressor`). Predictions are formatted in **Indian Rupees (INR)** using standard Indian comma grouping (Lakhs and Crores).
+
+---
+
+## 4. Market Pricing Intelligence (`±15%` Reference Band)
+
+In **Chapter 09** and optional **Chapter 10** comparisons, asking prices are evaluated with the documented Phase 08 formula:
+
+$$\text{pct\_deviation} = \frac{\text{asking\_price} - \text{predicted\_price}}{\text{predicted\_price}} \times 100$$
+
+- **`below_reference` (`< -15%`):** Asking price sits more than 15% below the model's point estimate. Treat as an **inspection lead**, not a guaranteed bargain—lower prices frequently reflect unobserved damage or high wear.
+- **`near_reference` (`[-15%, +15%]`):** Aligned within the benchmark reference tolerance (`70.11%` of out-of-sample non-test listings fell here).
+- **`above_reference` (`> +15%`):** Asking price exceeds the model point estimate by more than 15%.
+
+---
+
+## 5. Interpreting Explainability, Clustering & Resale Chapters
+
+- **SHAP Attributions (Chapter 08):** Computed in **`log1p(selling_price)` log-space** (additive in log units, multiplicative $\exp(\text{SHAP})$ on INR). They explain how the model weighs `max_power`, `vehicle_age`, `engine`, `km_driven`, and `transmission_type`—**not** causal impact.
+- **Unsupervised Clustering (Chapter 09):** `MiniBatchKMeans` (`k=3`) grouped `12,957` non-test cars purely on technical specs (`selling_price` excluded), separating budget manuals (`₹5.0L` post-hoc median), diesel utility vehicles (`₹9.5L`), and luxury automatics (`₹17.5L`).
+- **Age & Brand Comparisons (Chapter 09):** Age curves reflect **cross-sectional** snapshot differences across listing cohorts (not longitudinal tracking of the same VIN). Brand comparisons separate `11` mainstream brands with valid `(brand, model)` spec overlap from `6` observational luxury brands and `14` low-support brands (`n < 30`).
+
+---
+
+## 6. Input Constraints, Artifact Verification & Limitations
+
+- **Hard Validation Errors (Prediction Blocked):** Missing predictors, non-numeric or `NaN`/`Inf` inputs, negative `vehicle_age` or `km_driven`, non-positive `mileage`/`engine`/`max_power`, invalid seat counts, or mismatched `(brand, model)` selections.
+- **Transparent Warnings (Allowed with Caution):** Values outside the `1st–99th` percentile or min–max training range, `vehicle_age == 0` with `> 10,000` km (`DQ-04`), and `fuel_type == 'Electric'` (dataset contains only 4 `Electric`-labeled `Toyota Camry` `2,494` cc hybrids, `DQ-06`).
+- **Model Artifact Integrity:** On startup, [`src/cardekho/app_data.py`](../src/cardekho/app_data.py) verifies SHA-256 checksums for `models/final_model.joblib`, `models/final_model_metadata.json`, and `models/model_selection_lock.json`. If `models/final_model.joblib` is missing or altered, Chapters 01–09 and 11 remain browsable while Chapter 10 displays clear setup instructions instead of failing silently.
+- **Dataset Scope Limitations:** CarDekho listings omit city/state geography, physical inspection condition, accident/insurance history, service records, original ex-showroom prices, and verified negotiated transaction prices.

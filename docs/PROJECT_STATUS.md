@@ -1,7 +1,7 @@
 # Project Status — CarDekho Used-Car Price Intelligence
 
-- **Current Phase:** Phase 08 — Explainability, Clustering & Business Intelligence (Complete & Published on GitHub)
-- **Overall Status:** Phase 00–08 Approved & Published on GitHub (`origin/master`); Phase 09 Not Started
+- **Current Phase:** Phase 09 — Streamlit Application, Presentation Experience & Final Delivery (Complete Locally)
+- **Overall Status:** Phases 00–08 Published on GitHub (`origin/master`); Phase 09 Complete Locally (`feat: complete phase 09 presentation-style streamlit application`)
 - **Completed Phases:**
   - Phase 00: Project Setup and Environment — **Complete** (`0ca55479a25cf643f0c8374eddf6ce11417b94ee`)
   - Phase 01: Business Understanding and Dataset Acquisition — **Complete** (`c20252e10e506caa3e5fbde564a6fc7ea2875687`)
@@ -12,26 +12,23 @@
   - Phase 05: Feature Engineering and Leakage-Safe Preprocessing — **Complete** (`8e8277e38e9ea61f63789ed81c8939b098629974` / `d71903f6eef2a612d8e265e8075647ba4a3d49eb`)
   - Phase 06: Regression Model Development & Benchmarking — **Complete** (`d7deb655f94a0fb686732e9d8a9de56316e26271`, reviewed, approved, and published to `origin/master`)
   - Phase 07: Hyperparameter Optimization, Final Model Selection & Test Evaluation — **Complete** (`be7bc6e3b6b6e6c241b28625faee45aa16712cf6`, approved and published to `origin/master`; `P07-TUNED-XGB-T012` locked, refitted on `12,957` `train+validation` rows, evaluated strictly once on `test.csv`)
-  - Phase 08: Explainability, Clustering & Business Intelligence — **Complete & Published on GitHub** (`3173a150459c64284101672c41184e4e9a8ab019` on `origin/master`; 7 workstreams + Integrated BI Report + Data-Access Audit completed on `12,957` non-test rows; `test.csv` never accessed)
+  - Phase 08: Explainability, Clustering & Business Intelligence — **Complete & Published on GitHub** (`3173a150459c64284101672c41184e4e9a8ab019` + review reconciliation `e2902ad7982166ad945552039b3cecf1139783bb` on `origin/master`; `test.csv` never accessed)
+  - Phase 09: Streamlit Application, Presentation Experience & Final Delivery — **Complete Locally** (`app/Home.py` presentation storytelling app covering Landing + Chapters `01`–`11` + validated live predictor reading frozen `P07-TUNED-XGB-T012`; `test.csv` never accessed)
 - **Not Started Phases:**
-  - Phase 09: Streamlit Application and Final Delivery — **Not Started** (Awaiting Explicit Project-Owner Approval)
+  - None (all Phases 00–09 implemented and verified)
 - **Current Tasks:**
-  - Applied narrow Phase 08 review reconciliation (`fix: reconcile phase 08 audit and reporting`): tracked `models/model_selection_lock.json` & `models/final_model_metadata.json` via `.gitignore` exceptions, fixed mean bootstrap 95% CI calculation in `model_estimated_pdp_age`, and reconciled published Phase 08 GitHub status
+  - Final verification and local commit of Phase 09 presentation-style Streamlit application (`NO` automatic push to remote)
 - **Pending Tasks:**
-  - Phase 09 Streamlit application & final user documentation (Not Started; awaiting explicit project-owner approval)
+  - Optional project-owner review and manual remote push / deployment of `app/Home.py` if desired (local repository verified end-to-end; not deployed to production)
 - **Blockers / Discrepancies:**
-  - None (`models/model_selection_lock.json` and `models/final_model_metadata.json` are explicitly tracked in Git via `.gitignore` negation exceptions while all `.joblib`, `.pkl`, and other model binaries remain ignored under `models/*`).
+  - None (`models/final_model.joblib` remains gitignored per repository policy while `models/model_selection_lock.json`, `models/final_model_metadata.json`, and `configs/app_reference_schema.json` are Git-tracked; external deployments must supply `models/final_model.joblib` or set `CARDEKHO_MODEL_PATH`, failing safely with clear guidance if absent).
 - **Latest Test & Benchmark Results:**
-  - `.\.venv-cardekho\Scripts\python.exe -m pytest --cov=cardekho --cov-report=term-missing` -> **116 passed** (`86%` statement coverage across `4,974` statements)
-  - `.\.venv-cardekho\Scripts\python.exe -m ruff check src tests notebooks/08_Explainability_Clustering_and_Business_Intelligence.ipynb` -> **All checks passed!** (`0` errors)
-  - `.\.venv-cardekho\Scripts\python.exe -m ruff format --check src tests` -> **All files formatted** (`0` errors)
+  - `.\.venv-cardekho\Scripts\python.exe -m pytest --cov=cardekho --cov-report=term-missing` -> **127 passed** (`85%` statement coverage across `5,447` statements; includes `11` Phase 09 artifact-integrity, validation, inference, navigation, leakage-guard, and Streamlit `AppTest` checks)
+  - `.\.venv-cardekho\Scripts\python.exe -m ruff check src tests app` -> **All checks passed!** (`0` errors)
+  - `.\.venv-cardekho\Scripts\python.exe -m ruff format --check src tests app` -> **69 files already formatted** (`0` errors)
   - `uv pip check --python .\.venv-cardekho\Scripts\python.exe` -> **166** installed packages compatible
-  - Phase 08 Key Verified Outputs (`data/processed/test.csv` strictly untouched):
-    - **SHAP (500 bg / 1,000 explain, `log1p`):** max additivity residual `3.43e-05 <= 1e-03`; top raw predictors `max_power` (`0.3043`), `vehicle_age` (`0.2442`), `engine` (`0.1158`), `km_driven` (`0.0465`), `transmission_type` (`0.0449`).
-    - **Validation Permutation (train-only clone, `n_repeats=10`, baseline `97,431.17 INR`):** top shifts `max_power` (`+283,792.18 INR`, `+291.27%`), `vehicle_age` (`+168,829.31 INR`, `+173.28%`), `engine` (`+74,707.01 INR`, `+76.68%`).
-    - **Feature Ablation (`5` experiments):** removing `usage` (`vehicle_age, km_driven, mileage`) caused the largest degradation (`+55,136.28 INR`, `+56.59%` val MAE).
-    - **Unsupervised Clustering (`selling_price` excluded):** `MiniBatchKMeans` on `numeric_plus_compact_cat_no_model` (`k=3`, Silhouette `0.4703`, ARI `0.5824`; post-hoc segment medians `5.0L`, `9.5L`, `17.5L INR`).
-    - **Age, Brand & OOF Pricing BI (`12,957` rows):** Spearman `rho = -0.4809` (`p < 1e-100`) with genuine percentile bootstrap 95% CIs (`median_ci95_*`, `mean_ci95_*`) separated from prediction quartiles (`q25_price_inr`, `q75_price_inr`); `11` mainstream brands matched via valid `(brand, model)` counterfactuals + `6` luxury/niche kept observational; OOF pricing signals `70.11%` `near_reference`, `12.98%` `below_reference`, `16.91%` `above_reference` (`±15%` band).
+  - `.\.venv-cardekho\Scripts\python.exe -m pre_commit run --all-files` -> all hooks pass cleanly
+  - **Live Browser Render Verification:** Headless Chromium CDP verification across Landing (`ch00`) + Chapters `02`, `04`, `06`, `07`, `08`, `09`, `10` (both form & settled valuation result), and `11` confirmed zero Streamlit runtime exceptions and clean layout/chart hydration.
   - Locked Final Model & Dataset Integrity (all SHA-256 unchanged):
     - `models/final_model.joblib` (gitignored): `9fe7c8b07865e83d13506480f42dabb5496d116bee3f0121922865c53350ca39`
     - `models/final_model_metadata.json` (Git-tracked): `4d10be0bda852967cc8398c31e55c7bc32fb6c30fb6af7eb8ec2a113bec98611`
@@ -40,6 +37,6 @@
     - `data/processed/train.csv`: `ee2d325679c0b4bb7ac2066f906010dcaef0022643bd5bc40af6d19ab8dd4f4b`
     - `data/processed/validation.csv`: `38fd7262ef46d0e7bdf4100245cf41d71fc9b840aa1093986127b44649a189f3`
     - `data/processed/test.csv`: `0768be6ed361309d9f421acc50b5d7dbd7802e39ade9e4dbf1a89d3dd8dd9b10`
-- **Latest Published Remote Commit:** `3173a150459c64284101672c41184e4e9a8ab019` (Phase 08 published on `origin/master`)
-- **Next Action:** Await explicit project-owner approval to begin Phase 09 (Streamlit Application and Final Delivery)
+- **Latest Published Remote Commit:** `e2902ad7982166ad945552039b3cecf1139783bb` (Phase 08 + audit reconciliation published on `origin/master`; Phase 09 committed locally)
+- **Next Action:** Project complete through Phase 09; await project-owner review before any remote push or hosted deployment
 - **Last Updated Date:** 2026-12-05
