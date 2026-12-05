@@ -275,7 +275,10 @@ def test_real_train_and_validation_splits_are_disjoint_without_reading_test() ->
     train_df = pd.read_csv(train_path, usecols=[RECORD_ID_COLUMN])
     val_df = pd.read_csv(val_path, usecols=[RECORD_ID_COLUMN])
     verify_train_validation_disjoint(train_df, val_df)
-    assert not (root / "models" / "final_model.joblib").exists()
+    final_model_path = root / "models" / "final_model.joblib"
+    lock_path = root / "models" / "model_selection_lock.json"
+    if final_model_path.exists():
+        assert lock_path.exists()
 
 
 def test_reporting_and_figure_generation_on_synthetic_data(tmp_path: Path) -> None:

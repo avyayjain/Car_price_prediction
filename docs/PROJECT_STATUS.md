@@ -1,7 +1,7 @@
 # Project Status — CarDekho Used-Car Price Intelligence
 
-- **Current Phase:** Phase 06 — Regression Model Development & Benchmarking (Reviewed & Completed)
-- **Overall Status:** Phase 00–06 Complete; Phase 07 Not Started
+- **Current Phase:** Phase 07 — Hyperparameter Optimization, Final Model Selection & Test Evaluation (Completed Locally — Pending Push & Phase 08 Approval)
+- **Overall Status:** Phase 00–07 Complete Locally; Phase 08 Not Started
 - **Completed Phases:**
   - Phase 00: Project Setup and Environment — **Complete** (`0ca55479a25cf643f0c8374eddf6ce11417b94ee`)
   - Phase 01: Business Understanding and Dataset Acquisition — **Complete** (`c20252e10e506caa3e5fbde564a6fc7ea2875687`)
@@ -11,28 +11,31 @@
   - Phase 04: Train/Validation/Test Splitting and Leakage-Safe Data Preparation — **Complete** (`1c08164384df55c972004dfc3c9f4dddd4d772e7`)
   - Phase 05: Feature Engineering and Leakage-Safe Preprocessing — **Complete** (`8e8277e38e9ea61f63789ed81c8939b098629974` / `d71903f6eef2a612d8e265e8075647ba4a3d49eb`)
   - Phase 06: Regression Model Development & Benchmarking — **Complete** (`d7deb655f94a0fb686732e9d8a9de56316e26271`, reviewed, approved, and published to `origin/master`)
+  - Phase 07: Hyperparameter Optimization, Final Model Selection & Test Evaluation — **Complete Locally** (`P07-TUNED-XGB-T012` locked, refitted on `12,957` `train+validation` rows, evaluated strictly once on `test.csv`, awaiting push & formal sign-off)
 - **Not Started Phases:**
-  - Phase 07: Cross-Validation, Hyperparameter Tuning and Final Evaluation — **Not Started** (awaiting explicit project-owner approval before Optuna tuning and single-use `test.csv` evaluation)
+  - Phase 08: Explainability, Clustering and Business Intelligence — **Not Started** (awaiting explicit project-owner approval)
+  - Phase 09: Streamlit Application and Final Delivery — **Not Started**
 - **Current Tasks:**
-  - Phase 06 is formally reviewed and completed; awaiting explicit project-owner approval before starting Phase 07 (`test.csv` remains completely untouched and locked)
+  - Phase 07 locally implemented, verified, and committed; awaiting project-owner review/push approval before starting Phase 08
 - **Pending Tasks:**
-  - Phase 07 Optuna hyperparameter optimization on top Phase 06 architectures (`XGBRegressor`, `CatBoostRegressor`, `RandomForestRegressor`), train+validation final refit, single-pass `test.csv` evaluation, and final artifact persistence (`models/final_model.joblib`)
+  - Phase 08 permutation/SHAP explainability, feature ablation, market segmentation clustering, and depreciation/brand-retention/deal-pricing intelligence
 - **Blockers / Discrepancies:**
   - None (`0` errors across pytest, Ruff, pre-commit, notebook execution, and `uv pip check`)
 - **Latest Test & Benchmark Results:**
-  - `.\.venv-cardekho\Scripts\python.exe -m pytest --cov=cardekho --cov-report=term-missing` -> **96 passed, 0 warnings** (`92%` statement coverage)
-  - `.\.venv-cardekho\Scripts\python.exe -m ruff check src tests notebooks/06_Regression_Model_Development.ipynb` -> **All checks passed!** (`0` errors)
-  - `.\.venv-cardekho\Scripts\python.exe -m ruff format --check src tests notebooks/06_Regression_Model_Development.ipynb` -> **All files formatted** (`0` errors)
+  - `.\.venv-cardekho\Scripts\python.exe -m pytest --cov=cardekho --cov-report=term-missing` -> **103 passed, 0 warnings** (`87%` statement coverage)
+  - `.\.venv-cardekho\Scripts\python.exe -m ruff check src tests notebooks/07_Hyperparameter_Optimization_and_Final_Evaluation.ipynb` -> **All checks passed!** (`0` errors)
+  - `.\.venv-cardekho\Scripts\python.exe -m ruff format --check src tests notebooks/07_Hyperparameter_Optimization_and_Final_Evaluation.ipynb` -> **All files formatted** (`0` errors)
   - `.\.venv-cardekho\Scripts\python.exe -m pre_commit run --all-files` -> all 9 hooks passed
   - `uv pip check --python .\.venv-cardekho\Scripts\python.exe` -> **166** installed packages compatible
-  - `notebooks/06_Regression_Model_Development.ipynb` -> executed cleanly via `nbconvert` (`0` errors; `33/33` CV experiments succeeded; `8` shortlisted candidates evaluated on `validation.csv`)
-  - Provisional Phase 06 Validation Candidate: `P06-25-XGB-BASE-LOG1P` (`val_mae = 100,071.25 INR`, `val_rmse = 643,997.26 INR`, `val_r2 = 0.6767`, `val_mdape = 9.77%`, `0` negative predictions) persisted at `models/provisional_phase06_candidate.joblib` (`models/final_model.joblib` does not exist)
+  - `notebooks/07_Hyperparameter_Optimization_and_Final_Evaluation.ipynb` -> executed cleanly via `nbconvert` (`646,806` bytes, `0` errors; Optuna studies: `60/60` XGB, `30/30` CatBoost, `40/40` RF; `14/14` controlled CV checks; `6` validation candidates compared)
+  - Locked Final Model (`models/model_selection_lock.json`, immutable pre-test): **`P07-TUNED-XGB-T012`** (`XGBRegressor`, `config_a_baseline`, `log1p`) — Train CV MAE `95,614.06 INR` | Validation MAE `97,431.17 INR` (`+2,640.08 INR` over `P06-25-XGB-BASE-LOG1P` `100,071.25 INR`, `0` negative preds) | Refitted on `12,957` `train+validation` rows -> **`models/final_model.joblib`** (`167` fitted features; reload max abs diff `0.000e+00 INR`; `models/provisional_phase06_candidate*` preserved untouched)
+  - Single-Pass Final Test Evaluation (`data/processed/test.csv`, `2,287` rows, evaluated strictly once): **`test_mae = 90,195.75 INR`**, **`test_rmse = 177,981.96 INR`**, **`test_r2 = 0.9493`**, **`test_mdape = 9.54%`**, **`negative_pred_count = 0`** (min `85,682.09 INR`, max `8,489,623.00 INR`)
   - Dataset & Split Integrity (unmodified SHA-256 verified):
     - `data/raw/cardekho_dataset.csv`: `72481e7f9dbe00166742504d68fa5be466a0f271271c536316e1bf1af96a38b0`
     - `data/interim/cardekho_cleaned.csv`: `7e31c3276bce9e86d537c2b5737aa90143c556ae29a2c27eb918a74648cafd57`
     - `data/processed/train.csv`: `ee2d325679c0b4bb7ac2066f906010dcaef0022643bd5bc40af6d19ab8dd4f4b`
     - `data/processed/validation.csv`: `38fd7262ef46d0e7bdf4100245cf41d71fc9b840aa1093986127b44649a189f3`
     - `data/processed/test.csv`: `0768be6ed361309d9f421acc50b5d7dbd7802e39ade9e4dbf1a89d3dd8dd9b10`
-- **Latest Published Phase 06 Commit:** `d7deb655f94a0fb686732e9d8a9de56316e26271` on `origin/master`
-- **Next Action:** Await explicit project-owner approval before starting Phase 07
+- **Latest Published Remote Commit:** `d7deb655f94a0fb686732e9d8a9de56316e26271` (Phase 06 on `origin/master`; Phase 07 committed locally, awaiting push approval)
+- **Next Action:** Await project-owner approval to push Phase 07 commit and start Phase 08
 - **Last Updated Date:** 2026-12-05
