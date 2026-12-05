@@ -61,12 +61,14 @@
   - `seats` (`float64`, `2` NaN / `0.013%`): Converted `2` physically impossible `seats == 0` entries (`Honda City`, `Nissan Kicks`) to `NaN`; global imputation deferred strictly to Phase 04/06 training-only pipelines.
   - `selling_price` (`int64`, INR): Unaltered on original INR scale (`min = 40,000`, `median = 559,000`, `mean = 774,701.45`, `max = 39,500,000`, `skewness = 10.1089`).
   - `km_driven` (`int64`, km): Original values preserved (`min = 100`, `median = 50,000`, `mean = 55,639.58`, `max = 3,800,000`).
-- **Added Audit Flag Columns (`5` boolean columns — diagnostic markers, NOT engineered features):**
+- **Added Audit Flag Columns (`5` boolean columns — strictly diagnostic-only, banned from model predictors & feature selection via [`get_model_predictor_columns`](../src/cardekho/cleaning_rules.py) / [`extract_model_predictors`](../src/cardekho/cleaning_rules.py)):**
 
-| # | Column Name | Pandas Dtype | Non-Null Count | `True` Count | Purpose / Rule (`DQ-04`–`DQ-06`) |
-|---|---|---|---:|---:|---|
-| 13 | `dq_flag_age_zero_high_km` | `bool` | 15,244 | 1 | `True` when `vehicle_age == 0` and `km_driven > 10,000` (`Mahindra KUV` `30,000` km). |
-| 14 | `dq_flag_km_gt_500k` | `bool` | 15,244 | 12 | `True` when `km_driven > 500,000` km (odometer outlier review). |
-| 15 | `dq_flag_km_eq_selling_price` | `bool` | 15,244 | 22 | `True` when `km_driven == selling_price` rupee-for-rupee (`5` overlap with `>500k`). |
-| 16 | `dq_flag_km_extreme_1m` | `bool` | 15,244 | 2 | `True` when `km_driven >= 1,000,000` km (`3,800,000` km `XUV500`; `1,325,000` km `E-Class`). |
-| 17 | `dq_flag_electric_review` | `bool` | 15,244 | 4 | `True` when `fuel_type == 'Electric'` (`2,494` cc `Toyota Camry` hybrids preserved un-relabeled). |
+| # | Column Name | Pandas Dtype | Column Role (`CLEANED_COLUMN_ROLES`) | `True` Count | Purpose / Rule (`DQ-04`–`DQ-06`) |
+|---|---|---|---|---:|---|
+| 13 | `dq_flag_age_zero_high_km` | `bool` | `diagnostic_only` | 1 | `True` when `vehicle_age == 0` and `km_driven > 10,000` (`Mahindra KUV` `30,000` km). |
+| 14 | `dq_flag_km_gt_500k` | `bool` | `diagnostic_only` | 12 | `True` when `km_driven > 500,000` km (odometer outlier review). |
+| 15 | `dq_flag_km_eq_selling_price` | `bool` | `diagnostic_only_target_derived` | 22 | **Target-derived** (`km_driven == selling_price`); strictly barred from predictors/selection (`5` overlap with `>500k`). |
+| 16 | `dq_flag_km_extreme_1m` | `bool` | `diagnostic_only` | 2 | `True` when `km_driven >= 1,000,000` km (`3,800,000` km `XUV500`; `1,325,000` km `E-Class`). |
+| 17 | `dq_flag_electric_review` | `bool` | `diagnostic_only` | 4 | `True` when `fuel_type == 'Electric'` (`2,494` cc `Toyota Camry` hybrids preserved un-relabeled). |
+
+- **Deduplication Sensitivity Variant (`deduplicate=False`):** Calling `clean_cardekho_dataframe(..., deduplicate=False)` or `python -m cardekho.cleaning --retain-duplicates` retains all `15,411` rows (preserving the `167` duplicate candidate listings in `data/interim/cardekho_cleaned_with_duplicates.csv` without modifying `cardekho_cleaned.csv`).

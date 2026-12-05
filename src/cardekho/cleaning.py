@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -14,19 +15,25 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 from cardekho.cleaning_rules import (  # noqa: E402
+    CLEANED_COLUMN_ROLES,
     CLEANED_OUTPUT_COLUMNS,
+    DIAGNOSTIC_ONLY_COLUMNS,
     DOMAIN_COLUMNS,
     DQ_FLAG_COLUMNS,
     EXPECTED_RAW_SHA256,
     RAW_INDEX_COLUMN,
     TARGET_COLUMN,
+    TARGET_DERIVED_DIAGNOSTIC_FLAGS,
+    assert_no_diagnostic_or_target_leakage,
     audit_and_drop_index_column,
     clean_impossible_seats,
     compute_file_sha256,
     deduplicate_candidate_records,
+    extract_model_predictors,
     flag_electric_powertrain_review,
     flag_odometer_anomalies,
     flag_vehicle_age_anomalies,
+    get_model_predictor_columns,
     normalize_categorical_labels,
     normalize_text_columns,
     validate_and_coerce_numeric_columns,
@@ -41,6 +48,22 @@ from cardekho.logging_config import get_logger, setup_logging  # noqa: E402
 from cardekho.utils import ensure_directory  # noqa: E402
 
 logger = get_logger(__name__)
+
+__all__ = [
+    "CLEANED_COLUMN_ROLES",
+    "DIAGNOSTIC_ONLY_COLUMNS",
+    "TARGET_DERIVED_DIAGNOSTIC_FLAGS",
+    "CleaningPipelineOutputs",
+    "CleaningResult",
+    "assert_no_diagnostic_or_target_leakage",
+    "build_cleaning_report",
+    "clean_cardekho_dataframe",
+    "clean_cardekho_with_audit",
+    "extract_model_predictors",
+    "generate_cleaning_summary_figure",
+    "get_model_predictor_columns",
+    "run_cleaning_pipeline",
+]
 
 
 @dataclass(frozen=True)
@@ -64,23 +87,27 @@ class CleaningPipelineOutputs:
     raw_sha256: str
     interim_csv_path: Path
     interim_sha256: str
-    cleaning_report_path: Path
-    duplicate_audit_path: Path
-    odometer_audit_path: Path
-    category_mapping_path: Path
-    summary_figure_path: Path
+    cleaning_report_path: Path | None
+    duplicate_audit_path: Path | None
+    odometer_audit_path: Path | None
+    category_mapping_path: Path | None
+    summary_figure_path: Path | None
 
 
 def clean_cardekho_with_audit(
     df: pd.DataFrame,
     *,
     strict_raw_schema: bool = False,
+    deduplicate: bool = True,
 ) -> CleaningResult:
     """Execute deterministic Phase 03 cleaning rules and collect audit tables.
 
     Args:
         df: Raw or already-cleaned CarDekho DataFrame.
         strict_raw_schema: When ``True``, requires raw columns ``Unnamed: 0`` and ``car_name``.
+        deduplicate: When ``True`` (default), drops excess exact domain duplicate candidates
+            deterministically with ``keep="first"``. Set ``False`` to retain all duplicate
+            candidates for downstream deduplication sensitivity comparisons.
 
     Returns:
         ``CleaningResult`` containing the cleaned DataFrame, audit tables, metrics,
@@ -101,16 +128,22 @@ def clean_cardekho_with_audit(
     working, dq07_car_name_stats = verify_and_drop_redundant_car_name(working)
     working, category_mapping_df = normalize_categorical_labels(working)
 
-    kept_mask = ~working.duplicated(subset=list(DOMAIN_COLUMNS), keep="first")
-    retained_unnamed_0 = (
-        original_unnamed_0.loc[kept_mask].reset_index(drop=True)
-        if original_unnamed_0 is not None
-        else None
-    )
+    if deduplicate:
+        kept_mask = ~working.duplicated(subset=list(DOMAIN_COLUMNS), keep="first")
+        retained_unnamed_0 = (
+            original_unnamed_0.loc[kept_mask].reset_index(drop=True)
+            if original_unnamed_0 is not None
+            else None
+        )
+    else:
+        retained_unnamed_0 = (
+            original_unnamed_0.reset_index(drop=True) if original_unnamed_0 is not None else None
+        )
 
     working, duplicate_audit_df, dq02_stats = deduplicate_candidate_records(
         working,
         original_unnamed_0=original_unnamed_0,
+        deduplicate=deduplicate,
     )
     working, dq03_stats = clean_impossible_seats(working)
     working, dq04_stats = flag_vehicle_age_anomalies(working)
@@ -121,7 +154,11 @@ def clean_cardekho_with_audit(
     working, dq06_stats = flag_electric_powertrain_review(working)
 
     working = working.loc[:, list(CLEANED_OUTPUT_COLUMNS)].reset_index(drop=True)
-    validation_summary = validate_cleaned_dataset(raw_snapshot, working)
+    validation_summary = validate_cleaned_dataset(
+        raw_snapshot,
+        working,
+        expect_deduplicated=deduplicate,
+    )
 
     metrics = {
         "raw_shape": [int(raw_snapshot.shape[0]), int(raw_snapshot.shape[1])],
@@ -167,17 +204,24 @@ def clean_cardekho_dataframe(
     df: pd.DataFrame,
     *,
     strict_raw_schema: bool = False,
+    deduplicate: bool = True,
 ) -> pd.DataFrame:
     """Clean a CarDekho DataFrame deterministically and idempotently.
 
     Args:
         df: Raw or already-cleaned DataFrame.
         strict_raw_schema: When ``True``, requires raw columns ``Unnamed: 0`` and ``car_name``.
+        deduplicate: When ``True`` (default), drops excess exact domain duplicate candidates.
+            Set ``False`` to retain duplicate candidates for sensitivity testing.
 
     Returns:
         Cleaned DataFrame with deterministic columns ``CLEANED_OUTPUT_COLUMNS``.
     """
-    return clean_cardekho_with_audit(df, strict_raw_schema=strict_raw_schema).cleaned_df
+    return clean_cardekho_with_audit(
+        df,
+        strict_raw_schema=strict_raw_schema,
+        deduplicate=deduplicate,
+    ).cleaned_df
 
 
 def _summarize_series(series: pd.Series) -> dict[str, float]:
@@ -521,10 +565,24 @@ def build_cleaning_report(
         ),
         "",
         (
-            "> **Note on Audit Indicators (`dq_flag_*`):** The five boolean columns "
-            f"(`{flags_joined}`) are diagnostic audit markers produced during cleaning "
-            "and must not be treated automatically as engineered model predictors in "
-            "Phase 04 without explicit feature/ablation justification."
+            "> **Diagnostic-Only Feature Leakage Policy (`dq_flag_*`):** All five boolean "
+            f"columns (`{flags_joined}`) are strictly diagnostic-only and are programmatically "
+            "excluded from predictor matrices and feature selection via "
+            "`get_model_predictor_columns()` / `extract_model_predictors()`. In particular, "
+            "`dq_flag_km_eq_selling_price` is **target-derived** (`km_driven == selling_price`) "
+            "and must never enter model predictors. Sensitivity checks in Phase 06 may use "
+            "diagnostic flags only for row-filtering or error-slicing evaluation."
+        ),
+        "",
+        (
+            "> **Deduplication Sensitivity (`DQ-02`):** Candidate duplicates share identical "
+            "values across all 12 domain columns (`brand` through `selling_price`, excluding "
+            "`Unnamed: 0` and `car_name`). Because candidate duplicates may represent either "
+            "repeated listings or distinct identically configured vehicles at the same price, "
+            "`clean_cardekho_dataframe(..., deduplicate=False)` or "
+            "`python -m cardekho.cleaning --retain-duplicates` generates a sensitivity dataset "
+            "retaining duplicate candidates (`data/interim/cardekho_cleaned_with_duplicates.csv`) "
+            "without overwriting `data/interim/cardekho_cleaned.csv`."
         ),
         "",
         "---",
@@ -557,8 +615,25 @@ def build_cleaning_report(
     return "\n".join(lines)
 
 
-def run_cleaning_pipeline(config: AppConfig | None = None) -> CleaningPipelineOutputs:
-    """Execute the end-to-end Phase 03 cleaning pipeline from repository configuration."""
+def run_cleaning_pipeline(
+    config: AppConfig | None = None,
+    *,
+    deduplicate: bool = True,
+    output_filename: str | None = None,
+    write_reports: bool | None = None,
+) -> CleaningPipelineOutputs:
+    """Execute the end-to-end Phase 03 cleaning pipeline from repository configuration.
+
+    Args:
+        config: Optional loaded ``AppConfig``. Defaults to repository ``configs/config.yaml``.
+        deduplicate: When ``True`` (default), produces the deduplicated cleaned dataset
+            ``cardekho_cleaned.csv``. Set ``False`` to generate a sensitivity dataset retaining
+            duplicate candidates (default filename ``cardekho_cleaned_with_duplicates.csv``)
+            without overwriting ``cardekho_cleaned.csv`` or primary Phase 03 reports.
+        output_filename: Optional filename inside ``cfg.data.interim_dir``.
+        write_reports: Whether to write markdown/CSV/figure reports. Defaults to ``True`` when
+            ``deduplicate=True`` and ``False`` when ``deduplicate=False``.
+    """
     cfg = config or load_config()
     setup_logging(
         level=cfg.logging.level,
@@ -574,48 +649,73 @@ def run_cleaning_pipeline(config: AppConfig | None = None) -> CleaningPipelineOu
     raw_sha256_before = verify_raw_dataset_integrity(raw_path, EXPECTED_RAW_SHA256)
     raw_df = load_csv_data(raw_path)
 
-    result = clean_cardekho_with_audit(raw_df, strict_raw_schema=True)
+    result = clean_cardekho_with_audit(
+        raw_df,
+        strict_raw_schema=True,
+        deduplicate=deduplicate,
+    )
 
-    idempotent_check_df = clean_cardekho_dataframe(result.cleaned_df, strict_raw_schema=False)
+    idempotent_check_df = clean_cardekho_dataframe(
+        result.cleaned_df,
+        strict_raw_schema=False,
+        deduplicate=deduplicate,
+    )
     if not idempotent_check_df.equals(result.cleaned_df):
         raise AssertionError("Phase 03 cleaning pipeline failed idempotence verification.")
 
-    interim_csv_path = cfg.data.interim_dir / "cardekho_cleaned.csv"
+    resolved_filename = output_filename or (
+        "cardekho_cleaned.csv" if deduplicate else "cardekho_cleaned_with_duplicates.csv"
+    )
+    if not deduplicate and resolved_filename == "cardekho_cleaned.csv":
+        raise ValueError(
+            "Duplicate-retaining sensitivity runs must not overwrite 'cardekho_cleaned.csv'."
+        )
+
+    interim_csv_path = cfg.data.interim_dir / resolved_filename
     save_dataframe(result.cleaned_df, interim_csv_path, index=False)
     interim_sha256 = compute_file_sha256(interim_csv_path)
 
-    duplicate_audit_path = cfg.artifacts.reports_dir / "duplicate_audit.csv"
-    odometer_audit_path = cfg.artifacts.reports_dir / "odometer_anomaly_audit.csv"
-    category_mapping_path = cfg.artifacts.reports_dir / "category_normalisation_mapping.csv"
+    should_write_reports = deduplicate if write_reports is None else write_reports
+    duplicate_audit_path: Path | None = None
+    odometer_audit_path: Path | None = None
+    category_mapping_path: Path | None = None
+    summary_figure_path: Path | None = None
+    cleaning_report_path: Path | None = None
 
-    save_dataframe(result.duplicate_audit_df, duplicate_audit_path, index=False)
-    save_dataframe(result.odometer_audit_df, odometer_audit_path, index=False)
-    save_dataframe(result.category_mapping_df, category_mapping_path, index=False)
+    if should_write_reports:
+        duplicate_audit_path = cfg.artifacts.reports_dir / "duplicate_audit.csv"
+        odometer_audit_path = cfg.artifacts.reports_dir / "odometer_anomaly_audit.csv"
+        category_mapping_path = cfg.artifacts.reports_dir / "category_normalisation_mapping.csv"
 
-    summary_figure_path = cfg.artifacts.figures_dir / "cleaning_before_after_summary.png"
-    generate_cleaning_summary_figure(
-        raw_df=raw_df,
-        cleaned_df=result.cleaned_df,
-        metrics=result.metrics,
-        output_path=summary_figure_path,
-    )
+        save_dataframe(result.duplicate_audit_df, duplicate_audit_path, index=False)
+        save_dataframe(result.odometer_audit_df, odometer_audit_path, index=False)
+        save_dataframe(result.category_mapping_df, category_mapping_path, index=False)
+
+        summary_figure_path = cfg.artifacts.figures_dir / "cleaning_before_after_summary.png"
+        generate_cleaning_summary_figure(
+            raw_df=raw_df,
+            cleaned_df=result.cleaned_df,
+            metrics=result.metrics,
+            output_path=summary_figure_path,
+        )
 
     raw_sha256_after = verify_raw_dataset_integrity(raw_path, EXPECTED_RAW_SHA256)
     if raw_sha256_before != raw_sha256_after:
         raise RuntimeError("Raw dataset checksum changed unexpectedly during cleaning!")
 
-    cleaning_report_path = cfg.artifacts.reports_dir / "cleaning_report.md"
-    ensure_directory(cleaning_report_path.parent)
-    report_markdown = build_cleaning_report(
-        raw_path=raw_path.relative_to(cfg.project_root),
-        raw_sha256=raw_sha256_after,
-        interim_path=interim_csv_path.relative_to(cfg.project_root),
-        interim_sha256=interim_sha256,
-        result=result,
-        idempotent_verified=True,
-    )
-    cleaning_report_path.write_text(report_markdown, encoding="utf-8")
-    logger.info("Wrote Phase 03 cleaning report to %s", cleaning_report_path)
+    if should_write_reports:
+        cleaning_report_path = cfg.artifacts.reports_dir / "cleaning_report.md"
+        ensure_directory(cleaning_report_path.parent)
+        report_markdown = build_cleaning_report(
+            raw_path=raw_path.relative_to(cfg.project_root),
+            raw_sha256=raw_sha256_after,
+            interim_path=interim_csv_path.relative_to(cfg.project_root),
+            interim_sha256=interim_sha256,
+            result=result,
+            idempotent_verified=True,
+        )
+        cleaning_report_path.write_text(report_markdown, encoding="utf-8")
+        logger.info("Wrote Phase 03 cleaning report to %s", cleaning_report_path)
 
     return CleaningPipelineOutputs(
         result=result,
@@ -623,17 +723,37 @@ def run_cleaning_pipeline(config: AppConfig | None = None) -> CleaningPipelineOu
         raw_sha256=raw_sha256_after,
         interim_csv_path=interim_csv_path.resolve(),
         interim_sha256=interim_sha256,
-        cleaning_report_path=cleaning_report_path.resolve(),
-        duplicate_audit_path=duplicate_audit_path.resolve(),
-        odometer_audit_path=odometer_audit_path.resolve(),
-        category_mapping_path=category_mapping_path.resolve(),
-        summary_figure_path=summary_figure_path.resolve(),
+        cleaning_report_path=(
+            cleaning_report_path.resolve() if cleaning_report_path is not None else None
+        ),
+        duplicate_audit_path=(
+            duplicate_audit_path.resolve() if duplicate_audit_path is not None else None
+        ),
+        odometer_audit_path=(
+            odometer_audit_path.resolve() if odometer_audit_path is not None else None
+        ),
+        category_mapping_path=(
+            category_mapping_path.resolve() if category_mapping_path is not None else None
+        ),
+        summary_figure_path=(
+            summary_figure_path.resolve() if summary_figure_path is not None else None
+        ),
     )
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     """CLI entrypoint to run the Phase 03 cleaning pipeline."""
-    outputs = run_cleaning_pipeline()
+    parser = argparse.ArgumentParser(description="Run CarDekho Phase 03 data cleaning pipeline.")
+    parser.add_argument(
+        "--retain-duplicates",
+        action="store_true",
+        help=(
+            "Retain candidate duplicate rows in a separate sensitivity CSV "
+            "('cardekho_cleaned_with_duplicates.csv') without overwriting 'cardekho_cleaned.csv'."
+        ),
+    )
+    args = parser.parse_args(argv)
+    outputs = run_cleaning_pipeline(deduplicate=not args.retain_duplicates)
     logger.info(
         "Phase 03 cleaning complete: %s (%s rows x %s cols, SHA-256=%s).",
         outputs.interim_csv_path,

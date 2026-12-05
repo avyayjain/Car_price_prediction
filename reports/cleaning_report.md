@@ -47,7 +47,9 @@
 | `km_driven` (Raw) | 15,411 | 100 | 30,000 | 50,000 | 55,616.48 | 70,000 | 3,800,000 | 28.1727 |
 | `km_driven` (Cleaned) | 15,244 | 100 | 30,000 | 50,000 | 55,639.58 | 70,000 | 3,800,000 | 28.2290 |
 
-> **Note on Audit Indicators (`dq_flag_*`):** The five boolean columns (`dq_flag_age_zero_high_km, dq_flag_km_gt_500k, dq_flag_km_eq_selling_price, dq_flag_km_extreme_1m, dq_flag_electric_review`) are diagnostic audit markers produced during cleaning and must not be treated automatically as engineered model predictors in Phase 04 without explicit feature/ablation justification.
+> **Diagnostic-Only Feature Leakage Policy (`dq_flag_*`):** All five boolean columns (`dq_flag_age_zero_high_km, dq_flag_km_gt_500k, dq_flag_km_eq_selling_price, dq_flag_km_extreme_1m, dq_flag_electric_review`) are strictly diagnostic-only and are programmatically excluded from predictor matrices and feature selection via `get_model_predictor_columns()` / `extract_model_predictors()`. In particular, `dq_flag_km_eq_selling_price` is **target-derived** (`km_driven == selling_price`) and must never enter model predictors. Sensitivity checks in Phase 06 may use diagnostic flags only for row-filtering or error-slicing evaluation.
+
+> **Deduplication Sensitivity (`DQ-02`):** Candidate duplicates share identical values across all 12 domain columns (`brand` through `selling_price`, excluding `Unnamed: 0` and `car_name`). Because candidate duplicates may represent either repeated listings or distinct identically configured vehicles at the same price, `clean_cardekho_dataframe(..., deduplicate=False)` or `python -m cardekho.cleaning --retain-duplicates` generates a sensitivity dataset retaining duplicate candidates (`data/interim/cardekho_cleaned_with_duplicates.csv`) without overwriting `data/interim/cardekho_cleaned.csv`.
 
 ---
 

@@ -1,27 +1,31 @@
 # Project Status — CarDekho Used-Car Price Intelligence
 
-- **Current Phase:** Phase 03 — Data Cleaning and Preparation (Completed — Pending Approval)
-- **Overall Status:** Phase 03 Complete (Ready for Review); Phase 04 Not Started
+- **Current Phase:** Phase 03 — Data Cleaning and Preparation (Final Review Verified — Awaiting Phase 04 Approval)
+- **Overall Status:** Phase 00–03 Complete (Final Review Verified); Phase 04 Not Started
 - **Completed Phases:**
-  - Phase 00: Project Setup and Environment (`0ca55479a25cf643f0c8374eddf6ce11417b94ee`)
-  - Phase 01: Business Understanding and Dataset Acquisition (`c20252e10e506caa3e5fbde564a6fc7ea2875687`)
-  - Phase 02: Data Understanding and Exploratory Data Analysis (`cb6cb7fdc36ad80ff2a472308dcaeff7af120a75` / `54977db6cd5963bd16faff85494f9f92e352e651`)
-  - Pre-Phase-03 Environment Reconciliation: Completed (`requirements.txt` pins restored, `.venv-cardekho` Python `3.10.17` verified compatible via `uv pip check`)
-  - Phase 03: Data Cleaning and Preparation (pending commit & owner approval)
+  - Phase 00: Project Setup and Environment — **Complete** (`0ca55479a25cf643f0c8374eddf6ce11417b94ee`)
+  - Phase 01: Business Understanding and Dataset Acquisition — **Complete** (`c20252e10e506caa3e5fbde564a6fc7ea2875687`)
+  - Phase 02: Data Understanding and Exploratory Data Analysis — **Complete** (`cb6cb7fdc36ad80ff2a472308dcaeff7af120a75` / `54977db6cd5963bd16faff85494f9f92e352e651`)
+  - Pre-Phase-03 Environment Reconciliation — **Complete** (`requirements.txt` pins restored, `.venv-cardekho` Python `3.10.17` verified compatible via `uv pip check`)
+  - Phase 03: Data Cleaning and Preparation — **Complete (Final Review Verified)** (`dbd2b692583624cf8471f1e2ef6124c4209bd224` on `origin/master` + follow-up Phase 03 review verification commit on local `master`)
+- **Not Started Phases:**
+  - Phase 04: Train/Validation/Test Splitting and Feature Engineering — **Not Started**
 - **Current Tasks:**
-  - Phase 03 verification, Git commit (`feat: complete phase 03 data cleaning and preparation`), and completion report
+  - Deliver Phase 03 final review completion report and commit follow-up verification changes cleanly on top of `dbd2b69`
 - **Pending Tasks:**
-  - Await project-owner approval of Phase 03 completion report before starting Phase 04
-  - Phase 04: Train/Validation/Test Splitting and Feature Engineering
-- **Blockers:**
-  - None
+  - Push the follow-up Phase 03 final review verification commit on `master` to `origin/master` (`origin/master` is verified at `dbd2b692583624cf8471f1e2ef6124c4209bd224`)
+  - Await project-owner approval before starting Phase 04
+- **Blockers / Discrepancies:**
+  - None for `dbd2b69` (`origin/master` matches `dbd2b692583624cf8471f1e2ef6124c4209bd224`); the follow-up Phase 03 final review verification commit sits cleanly on local `master` (`1` commit ahead of `origin/master`) without rewriting history.
 - **Latest Test Results:**
-  - `.\.venv-cardekho\Scripts\python.exe -m pytest --cov=cardekho --cov-report=term-missing` -> **43 passed, 0 warnings** (`94%` statement coverage)
+  - `.\.venv-cardekho\Scripts\python.exe -m pytest --cov=cardekho --cov-report=term-missing` -> **45 passed, 0 warnings** (`94%` statement coverage)
   - `.\.venv-cardekho\Scripts\python.exe -m ruff check src tests` -> **All checks passed!** (`0` errors)
   - `.\.venv-cardekho\Scripts\python.exe -m ruff format --check src tests` -> **15 files already formatted** (`0` errors)
+  - `.\.venv-cardekho\Scripts\python.exe -m pre_commit run --all-files` -> all hooks passed
   - `uv pip check --python .\.venv-cardekho\Scripts\python.exe` -> **166** installed packages compatible
-  - Raw dataset integrity: `data/raw/cardekho_dataset.csv` (`1,359,890` bytes, `15,411 × 14`, SHA-256 `72481e7f9dbe00166742504d68fa5be466a0f271271c536316e1bf1af96a38b0`) verified unmodified before & after cleaning
-  - Cleaned interim dataset: `data/interim/cardekho_cleaned.csv` (`15,244 × 17`, SHA-256 `7e31c3276bce9e86d537c2b5737aa90143c556ae29a2c27eb918a74648cafd57`, idempotent `f(f(x)) == f(x)`)
-- **Latest Git Commit:** `54977db6cd5963bd16faff85494f9f92e352e651` on `master` (Phase 03 commit pending)
-- **Next Action:** Commit Phase 03 deliverables and await project-owner review before starting Phase 04
+  - Raw dataset integrity: `data/raw/cardekho_dataset.csv` (`1,359,890` bytes, `15,411 × 14`, SHA-256 `72481e7f9dbe00166742504d68fa5be466a0f271271c536316e1bf1af96a38b0`) verified unmodified
+  - Cleaned interim dataset (deduplicated): `data/interim/cardekho_cleaned.csv` (`15,244 × 17`, SHA-256 `7e31c3276bce9e86d537c2b5737aa90143c556ae29a2c27eb918a74648cafd57`, idempotent & validated on reload)
+  - Cleaned sensitivity dataset (duplicates retained): `data/interim/cardekho_cleaned_with_duplicates.csv` (`15,411 × 17`, SHA-256 `5006cac995986f631df30c56695a9ed6d578912d17b09f108b13f2d39e15b132`)
+- **Latest Local Git Commit:** Follow-up Phase 03 review verification commit cleanly stacked on `dbd2b69` (`origin/master` verified at `dbd2b69`)
+- **Next Action:** Submit Phase 03 final review report, push follow-up commit to `origin/master` when desired, and await approval before Phase 04
 - **Last Updated Date:** 2026-12-05

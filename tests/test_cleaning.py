@@ -15,10 +15,19 @@ from cardekho.cleaning import (
     run_cleaning_pipeline,
 )
 from cardekho.cleaning_rules import (
+    CLEANED_COLUMN_ROLES,
     CLEANED_OUTPUT_COLUMNS,
+    DIAGNOSTIC_FLAG_METADATA,
+    DIAGNOSTIC_ONLY_COLUMNS,
     DOMAIN_COLUMNS,
+    DOMAIN_FEATURE_COLUMNS,
+    DQ_FLAG_COLUMNS,
     EXPECTED_RAW_SHA256,
+    TARGET_DERIVED_DIAGNOSTIC_FLAGS,
+    assert_no_diagnostic_or_target_leakage,
     compute_file_sha256,
+    extract_model_predictors,
+    get_model_predictor_columns,
     verify_raw_dataset_integrity,
 )
 from cardekho.cleaning_validation import validate_cleaned_dataset
@@ -384,9 +393,126 @@ def test_run_cleaning_pipeline_end_to_end_isolated(
 
     assert outputs.raw_sha256 == synthetic_sha
     assert outputs.interim_csv_path.exists()
-    assert outputs.cleaning_report_path.exists()
-    assert outputs.duplicate_audit_path.exists()
-    assert outputs.odometer_audit_path.exists()
-    assert outputs.category_mapping_path.exists()
-    assert outputs.summary_figure_path.exists()
+    assert outputs.cleaning_report_path is not None and outputs.cleaning_report_path.exists()
+    assert outputs.duplicate_audit_path is not None and outputs.duplicate_audit_path.exists()
+    assert outputs.odometer_audit_path is not None and outputs.odometer_audit_path.exists()
+    assert outputs.category_mapping_path is not None and outputs.category_mapping_path.exists()
+    assert outputs.summary_figure_path is not None and outputs.summary_figure_path.exists()
     assert "Idempotence Verified" in outputs.cleaning_report_path.read_text(encoding="utf-8")
+
+    # Task 2: Configurable duplicate-retaining sensitivity run never overwrites cleaned CSV
+    cleaned_before_sha = compute_file_sha256(outputs.interim_csv_path)
+    sens_outputs = run_cleaning_pipeline(config=isolated_cfg, deduplicate=False)
+    assert sens_outputs.interim_csv_path.name == "cardekho_cleaned_with_duplicates.csv"
+    assert sens_outputs.interim_csv_path.exists()
+    assert sens_outputs.cleaning_report_path is None
+    assert len(sens_outputs.result.cleaned_df) == len(raw_df)
+    assert compute_file_sha256(outputs.interim_csv_path) == cleaned_before_sha
+
+    with pytest.raises(ValueError, match="must not overwrite"):
+        run_cleaning_pipeline(
+            config=isolated_cfg,
+            deduplicate=False,
+            output_filename="cardekho_cleaned.csv",
+        )
+
+
+def test_diagnostic_feature_leakage_guards_and_roles() -> None:
+    """Verify all five dq_flag_* columns are diagnostic-only and excluded from predictors."""
+    assert set(DQ_FLAG_COLUMNS) == set(DIAGNOSTIC_ONLY_COLUMNS)
+    assert "dq_flag_km_eq_selling_price" in TARGET_DERIVED_DIAGNOSTIC_FLAGS
+    assert DIAGNOSTIC_FLAG_METADATA["dq_flag_km_eq_selling_price"]["target_derived"] is True
+    assert CLEANED_COLUMN_ROLES["dq_flag_km_eq_selling_price"] == "diagnostic_only_target_derived"
+
+    for flag in DQ_FLAG_COLUMNS:
+        assert CLEANED_COLUMN_ROLES[flag].startswith("diagnostic_only")
+        assert DIAGNOSTIC_FLAG_METADATA[flag]["diagnostic_only"] is True
+        assert DIAGNOSTIC_FLAG_METADATA[flag]["model_predictor_allowed"] is False
+
+    raw_df = _fix_row6_car_name(_make_synthetic_raw_df())
+    cleaned = clean_cardekho_dataframe(raw_df, strict_raw_schema=True)
+
+    # Diagnostic columns remain present in the cleaned dataset
+    for flag in DQ_FLAG_COLUMNS:
+        assert flag in cleaned.columns
+
+    # Predictor selection strictly returns the 11 domain feature columns
+    predictor_cols = get_model_predictor_columns(cleaned)
+    assert predictor_cols == list(DOMAIN_FEATURE_COLUMNS)
+    assert "selling_price" not in predictor_cols
+    assert not any(col.startswith("dq_flag_") for col in predictor_cols)
+
+    x_df = extract_model_predictors(cleaned)
+    assert list(x_df.columns) == list(DOMAIN_FEATURE_COLUMNS)
+
+    # Attempting to select ANY diagnostic flag (or target/raw ID) as predictor raises ValueError
+    with pytest.raises(ValueError, match="Target-derived diagnostic flag"):
+        extract_model_predictors(
+            cleaned,
+            candidate_columns=[*DOMAIN_FEATURE_COLUMNS, "dq_flag_km_eq_selling_price"],
+        )
+
+    for flag in DQ_FLAG_COLUMNS:
+        with pytest.raises(ValueError, match="cannot enter model predictors"):
+            assert_no_diagnostic_or_target_leakage([*DOMAIN_FEATURE_COLUMNS, flag])
+
+    with pytest.raises(ValueError, match="Diagnostic-only columns"):
+        assert_no_diagnostic_or_target_leakage([*DOMAIN_FEATURE_COLUMNS, "dq_flag_custom_future"])
+
+    with pytest.raises(ValueError, match="Target or non-feature"):
+        assert_no_diagnostic_or_target_leakage([*DOMAIN_FEATURE_COLUMNS, "selling_price"])
+
+
+def test_deduplication_sensitivity_and_idempotence_integrity() -> None:
+    """Verify dedup sensitivity, non-default index idempotence, dtypes, and CSV reload fidelity."""
+    raw_df = _fix_row6_car_name(_make_synthetic_raw_df())
+    # Assign non-default shuffled index to verify index handling & deterministic ordering
+    shuffled_idx_df = raw_df.copy()
+    shuffled_idx_df.index = pd.Index([100, 50, 200, 30, 90, 10, 77, 88, 99, 12], name="row_id")
+
+    dedup_df = clean_cardekho_dataframe(shuffled_idx_df, strict_raw_schema=True, deduplicate=True)
+    dup_kept_df = clean_cardekho_dataframe(
+        shuffled_idx_df, strict_raw_schema=True, deduplicate=False
+    )
+
+    assert len(dedup_df) == 8
+    assert len(dup_kept_df) == 10
+    assert list(dedup_df.index) == list(range(8))
+    assert list(dup_kept_df.index) == list(range(10))
+
+    # Re-running on already cleaned DataFrames preserves exact values, column order, dtypes, index
+    dedup_recleaned = clean_cardekho_dataframe(dedup_df, strict_raw_schema=False, deduplicate=True)
+    dup_kept_recleaned = clean_cardekho_dataframe(
+        dup_kept_df, strict_raw_schema=False, deduplicate=False
+    )
+    pd.testing.assert_frame_equal(
+        dedup_recleaned, dedup_df, check_dtype=True, check_index_type=True
+    )
+    pd.testing.assert_frame_equal(
+        dup_kept_recleaned, dup_kept_df, check_dtype=True, check_index_type=True
+    )
+
+    # Changing selling_price on an otherwise duplicate row distinguishes it under DQ-02
+    distinct_price_df = raw_df.copy()
+    distinct_price_df.loc[1, "selling_price"] = distinct_price_df.loc[1, "selling_price"] + 5000
+    assert (
+        len(clean_cardekho_dataframe(distinct_price_df, strict_raw_schema=True, deduplicate=True))
+        == 9
+    )
+
+    # Real cleaned CSV reload fidelity (dtypes, validation, idempotence, untransformed INR target)
+    cfg = load_config()
+    interim_path = cfg.data.interim_dir / "cardekho_cleaned.csv"
+    raw_path = cfg.data.raw_file_path
+    assert raw_path is not None and interim_path.exists()
+
+    real_raw = pd.read_csv(raw_path)
+    reloaded = pd.read_csv(interim_path)
+    expected = clean_cardekho_dataframe(real_raw, strict_raw_schema=True, deduplicate=True)
+    pd.testing.assert_frame_equal(reloaded, expected, check_dtype=True, check_index_type=True)
+    assert validate_cleaned_dataset(real_raw, reloaded, expect_deduplicated=True)[
+        "validation_passed"
+    ]
+    assert pd.api.types.is_integer_dtype(reloaded["selling_price"])
+    assert int(reloaded["seats"].isna().sum()) == 2
+    assert reloaded["brand"].dtype == object

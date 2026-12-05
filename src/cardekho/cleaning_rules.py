@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -75,7 +76,63 @@ DQ_FLAG_COLUMNS: tuple[str, ...] = (
     "dq_flag_electric_review",
 )
 
+DIAGNOSTIC_ONLY_COLUMNS: tuple[str, ...] = DQ_FLAG_COLUMNS
+TARGET_DERIVED_DIAGNOSTIC_FLAGS: tuple[str, ...] = ("dq_flag_km_eq_selling_price",)
+DIAGNOSTIC_FLAG_PREFIX = "dq_flag_"
+
 CLEANED_OUTPUT_COLUMNS: tuple[str, ...] = (*DOMAIN_COLUMNS, *DQ_FLAG_COLUMNS)
+
+CLEANED_COLUMN_ROLES: dict[str, str] = {
+    **{col: "predictor_categorical" for col in CATEGORICAL_DOMAIN_COLUMNS},
+    **{col: "predictor_numeric" for col in NUMERIC_DOMAIN_COLUMNS if col != TARGET_COLUMN},
+    TARGET_COLUMN: "target",
+    **{
+        col: (
+            "diagnostic_only_target_derived"
+            if col in TARGET_DERIVED_DIAGNOSTIC_FLAGS
+            else "diagnostic_only"
+        )
+        for col in DQ_FLAG_COLUMNS
+    },
+}
+
+DIAGNOSTIC_FLAG_METADATA: dict[str, dict[str, Any]] = {
+    "dq_flag_age_zero_high_km": {
+        "issue_id": "DQ-04",
+        "diagnostic_only": True,
+        "target_derived": False,
+        "model_predictor_allowed": False,
+        "rule": "(vehicle_age == 0) & (km_driven > 10_000)",
+    },
+    "dq_flag_km_gt_500k": {
+        "issue_id": "DQ-05",
+        "diagnostic_only": True,
+        "target_derived": False,
+        "model_predictor_allowed": False,
+        "rule": "km_driven > 500_000",
+    },
+    "dq_flag_km_eq_selling_price": {
+        "issue_id": "DQ-05",
+        "diagnostic_only": True,
+        "target_derived": True,
+        "model_predictor_allowed": False,
+        "rule": "km_driven == selling_price (TARGET-DERIVED; strictly banned from predictors)",
+    },
+    "dq_flag_km_extreme_1m": {
+        "issue_id": "DQ-05",
+        "diagnostic_only": True,
+        "target_derived": False,
+        "model_predictor_allowed": False,
+        "rule": "km_driven >= 1_000_000",
+    },
+    "dq_flag_electric_review": {
+        "issue_id": "DQ-06",
+        "diagnostic_only": True,
+        "target_derived": False,
+        "model_predictor_allowed": False,
+        "rule": "fuel_type == 'Electric'",
+    },
+}
 
 BRAND_CANONICAL_MAP: dict[str, str] = {
     "ISUZU": "Isuzu",
@@ -85,6 +142,71 @@ BRAND_CANONICAL_MAP: dict[str, str] = {
 AGE_ZERO_HIGH_KM_THRESHOLD = 10_000
 KM_GT_500K_THRESHOLD = 500_000
 KM_EXTREME_1M_THRESHOLD = 1_000_000
+
+
+def is_diagnostic_column(column_name: str) -> bool:
+    """Return ``True`` if a column is a Phase 03 diagnostic-only marker."""
+    return column_name in DIAGNOSTIC_ONLY_COLUMNS or column_name.startswith(DIAGNOSTIC_FLAG_PREFIX)
+
+
+def assert_no_diagnostic_or_target_leakage(
+    columns: Sequence[str],
+    *,
+    target_col: str = TARGET_COLUMN,
+) -> None:
+    """Raise ``ValueError`` if predictor columns include diagnostic, target, or raw-ID columns."""
+    leaked_target_derived = [c for c in columns if c in TARGET_DERIVED_DIAGNOSTIC_FLAGS]
+    if leaked_target_derived:
+        raise ValueError(
+            "Target-derived diagnostic flag(s) cannot enter model predictors or feature "
+            f"selection: {leaked_target_derived}."
+        )
+
+    leaked_diagnostic = [c for c in columns if is_diagnostic_column(c)]
+    if leaked_diagnostic:
+        raise ValueError(
+            "Diagnostic-only columns (`dq_flag_*`) cannot enter model predictors or feature "
+            f"selection: {leaked_diagnostic}."
+        )
+
+    leaked_non_predictors = [
+        c for c in columns if c in {target_col, RAW_INDEX_COLUMN, REDUNDANT_NAME_COLUMN}
+    ]
+    if leaked_non_predictors:
+        raise ValueError(
+            f"Target or non-feature columns cannot enter predictors: {leaked_non_predictors}."
+        )
+
+
+def get_model_predictor_columns(
+    df: pd.DataFrame,
+    *,
+    target_col: str = TARGET_COLUMN,
+) -> list[str]:
+    """Return safe predictor column names, excluding target, raw IDs, and all ``dq_flag_*``."""
+    excluded = {target_col, RAW_INDEX_COLUMN, REDUNDANT_NAME_COLUMN}
+    predictors = [
+        col for col in df.columns if col not in excluded and not is_diagnostic_column(col)
+    ]
+    assert_no_diagnostic_or_target_leakage(predictors, target_col=target_col)
+    return predictors
+
+
+def extract_model_predictors(
+    df: pd.DataFrame,
+    *,
+    candidate_columns: Sequence[str] | None = None,
+    target_col: str = TARGET_COLUMN,
+) -> pd.DataFrame:
+    """Extract a leakage-free predictor DataFrame, validating explicit ``candidate_columns``."""
+    validate_dataframe_non_empty(df, name="predictor_source_df")
+    if candidate_columns is None:
+        selected = get_model_predictor_columns(df, target_col=target_col)
+    else:
+        selected = list(candidate_columns)
+        validate_required_columns(df, selected)
+        assert_no_diagnostic_or_target_leakage(selected, target_col=target_col)
+    return df.loc[:, selected].copy(deep=True)
 
 
 def compute_file_sha256(file_path: Path | str, chunk_size: int = 1024 * 1024) -> str:
@@ -395,8 +517,16 @@ def deduplicate_candidate_records(
     df: pd.DataFrame,
     *,
     original_unnamed_0: pd.Series | None = None,
+    deduplicate: bool = True,
 ) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, Any]]:
-    """Deterministically deduplicate across domain columns (DQ-02) with `keep='first'`."""
+    """Audit and optionally deduplicate across 12 domain columns (DQ-02) deterministically.
+
+    Note:
+        Duplicate candidates share identical domain predictors and target values.
+        They may reflect repeated platform/dealer listings or distinct identically
+        configured vehicles at the same price; setting ``deduplicate=False`` retains
+        all candidates for downstream sensitivity analysis.
+    """
     result = df.copy(deep=True)
     subset_cols = list(DOMAIN_COLUMNS)
 
@@ -410,9 +540,10 @@ def deduplicate_candidate_records(
             audit_source["original_unnamed_0"] = original_unnamed_0.loc[dup_all_mask].to_numpy()
         else:
             audit_source["original_unnamed_0"] = pd.NA
+        secondary_action = "dropped_duplicate" if deduplicate else "retained_duplicate_candidate"
         audit_source["action"] = np.where(
             dup_drop_mask.loc[dup_all_mask],
-            "dropped_duplicate",
+            secondary_action,
             "retained_first",
         )
         group_ids = audit_source.groupby(subset_cols, sort=False).ngroup() + 1
@@ -448,25 +579,34 @@ def deduplicate_candidate_records(
         n_groups = 0
 
     rows_before = int(len(result))
-    dropped_rows = int(dup_drop_mask.sum())
-    deduped = result.loc[~dup_drop_mask].copy().reset_index(drop=True)
-    rows_after = int(len(deduped))
+    candidate_duplicate_rows = int(dup_drop_mask.sum())
+    if deduplicate:
+        output_df = result.loc[~dup_drop_mask].copy().reset_index(drop=True)
+        dropped_rows = candidate_duplicate_rows
+    else:
+        output_df = result.copy(deep=True).reset_index(drop=True)
+        dropped_rows = 0
+    rows_after = int(len(output_df))
 
     stats = {
+        "deduplication_applied": deduplicate,
         "rows_before": rows_before,
         "rows_after": rows_after,
+        "candidate_duplicate_rows": candidate_duplicate_rows,
         "dropped_duplicate_rows": dropped_rows,
         "rows_in_duplicate_groups": int(dup_all_mask.sum()),
         "duplicate_group_count": n_groups,
     }
     logger.info(
-        "DQ-02: Deduplicated domain records (%d -> %d rows; dropped %d across %d groups).",
+        "DQ-02 (deduplicate=%s): %d -> %d rows (candidates=%d, dropped=%d across %d groups).",
+        deduplicate,
         rows_before,
         rows_after,
+        candidate_duplicate_rows,
         dropped_rows,
         n_groups,
     )
-    return deduped, duplicate_audit_df, stats
+    return output_df, duplicate_audit_df, stats
 
 
 def clean_impossible_seats(df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, Any]]:

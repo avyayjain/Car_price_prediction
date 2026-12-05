@@ -24,12 +24,19 @@ from cardekho.validation import validate_dataframe_non_empty
 logger = get_logger(__name__)
 
 
-def validate_cleaned_dataset(raw_df: pd.DataFrame, cleaned_df: pd.DataFrame) -> dict[str, Any]:
+def validate_cleaned_dataset(
+    raw_df: pd.DataFrame,
+    cleaned_df: pd.DataFrame,
+    *,
+    expect_deduplicated: bool = True,
+) -> dict[str, Any]:
     """Validate structural, statistical, and invariant guarantees on the cleaned DataFrame.
 
     Args:
         raw_df: Original (pre-cleaning) DataFrame snapshot.
         cleaned_df: Output DataFrame produced by ``clean_cardekho_dataframe``.
+        expect_deduplicated: When ``True``, requires zero duplicate candidate rows across
+            domain columns. Set ``False`` when validating duplicate-retained sensitivity runs.
 
     Returns:
         Summary dictionary of verified post-cleaning invariants.
@@ -94,9 +101,14 @@ def validate_cleaned_dataset(raw_df: pd.DataFrame, cleaned_df: pd.DataFrame) -> 
         )
 
     remaining_duplicates = int(cleaned_df.duplicated(subset=list(DOMAIN_COLUMNS)).sum())
-    if remaining_duplicates != 0:
+    if expect_deduplicated and remaining_duplicates != 0:
         raise ValueError(
             f"Post-cleaning validation failed: {remaining_duplicates} domain duplicate rows remain."
+        )
+    if not expect_deduplicated and len(cleaned_df) != len(raw_df):
+        raise ValueError(
+            f"Duplicate-retaining validation failed: expected {len(raw_df)} rows, "
+            f"got {len(cleaned_df)}."
         )
 
     if len(cleaned_df) > len(raw_df):

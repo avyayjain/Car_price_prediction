@@ -106,7 +106,7 @@ This log records significant technical, tooling, and methodological decisions ma
 - **Status:** Approved / Implemented
 - **Context:** Post-dedup data includes `4` `vehicle_age == 0` listings (`1` with `30,000` km), `12` listings with `km_driven > 500,000` (max `3,800,000` km), `22` listings where `km_driven == selling_price`, and `4` `Toyota Camry` listings (`2,494` cc) labeled `fuel_type == 'Electric'`. Deleting or overwriting these values before Phase 04/06 risks hiding real-world noise or injecting speculative labels.
 - **Decision:** Retain all original `vehicle_age`, `km_driven`, `fuel_type`, and `selling_price` (INR) values untouched, add five explicit boolean audit columns prefixed `dq_flag_*` (`dq_flag_age_zero_high_km`, `dq_flag_km_gt_500k`, `dq_flag_km_eq_selling_price`, `dq_flag_km_extreme_1m`, `dq_flag_electric_review`), and write `reports/odometer_anomaly_audit.csv`.
-- **Rationale:** Enables transparent, reproducible sensitivity and ablation comparisons in Phase 06 while keeping raw domain measurements and the INR target uncorrupted. Downstream Phase 04 feature selection must treat `dq_flag_*` strictly as audit markers unless explicitly evaluated.
+- **Rationale:** Enables transparent, reproducible row-filtering and error-slicing sensitivity comparisons in Phase 06 while keeping raw domain measurements and the INR target uncorrupted. Downstream Phase 04–07 pipelines strictly exclude all five `dq_flag_*` columns from predictor matrices and feature selection (`dq_flag_km_eq_selling_price` is target-derived and barred unconditionally).
 
 ## DEC-014: Track Phase 03 Root Report Audit CSVs (`!reports/*.csv`) in `.gitignore`
 - **Date:** 2026-12-05
@@ -115,3 +115,13 @@ This log records significant technical, tooling, and methodological decisions ma
 - **Context:** Phase 03 generates three small audit CSVs directly under `reports/` (`duplicate_audit.csv`, `odometer_anomaly_audit.csv`, `category_normalisation_mapping.csv`), whereas `.gitignore` previously allowed only `!reports/experiment_log.csv` and `!reports/tables/*.csv`.
 - **Decision:** Add `!reports/*.csv` to `.gitignore` so report-level audit CSVs are version-controlled while `data/raw/*`, `data/interim/*`, and `data/processed/*` remain strictly ignored.
 - **Rationale:** Keeps cleaning provenance and audit trails reproducible alongside `reports/cleaning_report.md` without exposing dataset files in Git.
+
+## DEC-015: Reusable Diagnostic Leakage Guards & Configurable Deduplication Sensitivity (`deduplicate=False`)
+- **Date:** 2026-12-05
+- **Phase:** Phase 03 (Final Review Verification)
+- **Status:** Approved / Implemented
+- **Context:** Final Phase 03 leakage and reproducibility review verified that `dq_flag_km_eq_selling_price` is target-derived and that candidate duplicates across 12 domain columns (`167` excess rows across `162` groups) represent identical domain+target tuples rather than proven duplicate physical vehicles.
+- **Decision:**
+  1. Formalize `CLEANED_COLUMN_ROLES`, `DIAGNOSTIC_ONLY_COLUMNS`, `TARGET_DERIVED_DIAGNOSTIC_FLAGS`, `assert_no_diagnostic_or_target_leakage()`, `get_model_predictor_columns()`, and `extract_model_predictors()` in `src/cardekho/cleaning_rules.py` so no `dq_flag_*` column can enter predictor matrices or feature selection.
+  2. Add `deduplicate: bool = True` to `clean_cardekho_dataframe()`, `clean_cardekho_with_audit()`, `deduplicate_candidate_records()`, and `run_cleaning_pipeline()` (plus `--retain-duplicates` CLI flag writing `data/interim/cardekho_cleaned_with_duplicates.csv` without overwriting `cardekho_cleaned.csv`).
+- **Rationale:** Enforces programmatic zero-leakage boundaries for Phases 04–07 while enabling reproducible deduplication sensitivity analysis without altering the primary deduplicated dataset.

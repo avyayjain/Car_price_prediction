@@ -169,3 +169,25 @@
   - `.\.venv-cardekho\Scripts\python.exe -m pytest --cov=cardekho --cov-report=term-missing` -> **43 passed, 0 warnings** in `8.06s` (`94%` statement coverage)
   - `uv pip check --python .\.venv-cardekho\Scripts\python.exe` -> `166` packages compatible (exit code 0)
 - **Next Steps:** Run `pre-commit run --all-files`, commit Phase 03 deliverables (`feat: complete phase 03 data cleaning and preparation`), submit Phase 03 completion report, and await project-owner approval before starting Phase 04.
+
+
+---
+
+## 2026-12-05 — Phase 03 Final Review: Leakage, Deduplication Sensitivity, Idempotence & Remote State Verification
+
+- **Phase:** Phase 03 (Final Review Verification)
+- **Work Completed:**
+  - **Task 1 (Diagnostic Feature Leakage):** Formalized `CLEANED_COLUMN_ROLES`, `DIAGNOSTIC_ONLY_COLUMNS`, `TARGET_DERIVED_DIAGNOSTIC_FLAGS` (`("dq_flag_km_eq_selling_price",)`), `DIAGNOSTIC_FLAG_METADATA`, `assert_no_diagnostic_or_target_leakage()`, `get_model_predictor_columns()`, and `extract_model_predictors()` in `src/cardekho/cleaning_rules.py` (re-exported in `src/cardekho/cleaning.py`) so all five `dq_flag_*` columns remain in the cleaned dataset as diagnostic-only markers while being programmatically barred from model predictors and feature selection.
+  - **Task 2 (Deduplication Sensitivity):** Verified `deduplicate_candidate_records()` excludes `Unnamed: 0`, compares all 12 domain columns including `selling_price`, retains deterministically via `keep="first"`, and reconciles `167` excess rows (`329` rows across `162` groups). Added configurable `deduplicate: bool = True` to `deduplicate_candidate_records()`, `clean_cardekho_with_audit()`, `clean_cardekho_dataframe()`, `run_cleaning_pipeline()`, `validate_cleaned_dataset(..., expect_deduplicated=...)`, and `--retain-duplicates` CLI flag generating `data/interim/cardekho_cleaned_with_duplicates.csv` (`15,411 × 17`) without overwriting `data/interim/cardekho_cleaned.csv`.
+  - **Task 3 (Idempotence & Output Integrity):** Added `test_diagnostic_feature_leakage_guards_and_roles` and `test_deduplication_sensitivity_and_idempotence_integrity` verifying shuffled/non-default input index normalization, exact column order, exact dtypes across CSV reload, `selling_price` preserved as `int64` INR, and zero imputation/scaling/encoding/target transformation.
+  - **Task 4 (Repository State):** Verified via `git ls-remote origin master` and `git fetch origin` that `dbd2b692583624cf8471f1e2ef6124c4209bd224` is present on GitHub `origin/master` (not rewritten; documented accurately in `docs/PROJECT_STATUS.md` with follow-up verification commit stacked cleanly on top).
+- **Files Modified:**
+  - `src/cardekho/cleaning_rules.py`, `src/cardekho/cleaning_validation.py`, `src/cardekho/cleaning.py`
+  - `tests/test_cleaning.py`
+  - `reports/cleaning_report.md`, `docs/DATA_DICTIONARY.md`, `docs/DECISIONS.md` (`DEC-015`), `docs/PROJECT_STATUS.md`, `docs/DEVELOPMENT_LOG.md`
+- **Verified Outputs & Checksums:**
+  - `data/raw/cardekho_dataset.csv`: `15,411 × 14`, SHA-256 `72481e7f9dbe00166742504d68fa5be466a0f271271c536316e1bf1af96a38b0` (unmodified)
+  - `data/interim/cardekho_cleaned.csv`: `15,244 × 17`, SHA-256 `7e31c3276bce9e86d537c2b5737aa90143c556ae29a2c27eb918a74648cafd57` (unchanged)
+  - `data/interim/cardekho_cleaned_with_duplicates.csv`: `15,411 × 17`, SHA-256 `5006cac995986f631df30c56695a9ed6d578912d17b09f108b13f2d39e15b132` (gitignored sensitivity variant)
+  - `.\.venv-cardekho\Scripts\python.exe -m pytest --cov=cardekho --cov-report=term-missing` -> **45 passed, 0 warnings** (`94%` coverage)
+- **Next Steps:** Commit Phase 03 final review updates cleanly on top of `dbd2b69` (without rewriting history), report `master` / `origin/master` status, and await Phase 04 approval.
