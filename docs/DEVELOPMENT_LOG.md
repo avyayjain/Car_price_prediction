@@ -222,3 +222,35 @@
   - `uv pip check --python .\.venv-cardekho\Scripts\python.exe` -> `166` packages compatible
   - Raw (`72481e7f9dbe00166742504d68fa5be466a0f271271c536316e1bf1af96a38b0`) and cleaned (`7e31c3276bce9e86d537c2b5737aa90143c556ae29a2c27eb918a74648cafd57`) SHA-256 checksums verified unmodified.
 - **Next Steps:** Commit Phase 04 (`feat: complete phase 04 data splitting and preparation`), deliver handover report, and wait for approval before Phase 05.
+
+
+---
+
+## 2026-12-05 — Phase 05: Feature Engineering and Leakage-Safe Preprocessing
+
+- **Phase:** Phase 05 (Feature Engineering and Leakage-Safe Preprocessing)
+- **Work Completed:**
+  - Implemented [`src/cardekho/feature_engineering.py`](../src/cardekho/feature_engineering.py) (`DomainFeatureEngineer`, `validate_feature_engineering_input`, `engineer_domain_features`, `summarize_engineered_features`, `build_feature_engineering_report`) generating six deterministic candidate features (`km_per_year` with `vehicle_age == 0 -> NaN`, `log1p_km_driven`, `log1p_engine`, `log1p_max_power`, `age_x_km`, `power_to_engine_ratio`) without mutating inputs, touching `selling_price`, or performing global imputation.
+  - Implemented [`src/cardekho/preprocessing.py`](../src/cardekho/preprocessing.py) (`StrictColumnValidator`, `QuantileOutlierClipper`, `build_numeric_pipeline`, `build_categorical_pipeline`, `build_preprocessing_pipeline`, `build_named_preprocessing_pipeline`, `PREPROCESSING_CONFIG_SPECS` A–J, `analyze_categorical_cardinality`, `run_preprocessing_experiments`, `build_preprocessing_report`) enforcing zero silent column drops, `keep_empty_features=True` all-missing column safety, `StandardScaler` vs `RobustScaler`, `most_frequent` vs `constant` (`"Unknown"`), rare-category OHE (`min_frequency=20`, `handle_unknown="infrequent_if_exist"`), and fold-fitted `1%–99%` winsorization without dropping rows.
+  - Implemented [`src/cardekho/feature_selection.py`](../src/cardekho/feature_selection.py) (`deterministic_mutual_info_regression`, `compute_pairwise_jaccard`, `build_feature_selection_pipeline`, `run_feature_selection_experiments`, `build_feature_selection_report`) evaluating `VarianceThreshold` (`0.0`, `0.001`, `0.01`) and `SelectKBest` (`f_regression`, `mutual_info_regression(random_state=42)`, `k ∈ {10, 25, 50, 100}`) strictly inside 5 training CV folds (`KFold(n_splits=5, shuffle=True, random_state=42)` on `train.csv` only).
+  - Implemented [`src/cardekho/dimensionality_reduction.py`](../src/cardekho/dimensionality_reduction.py) (`build_numerical_pca_pipeline`, `run_pca_experiments`, `build_dimensionality_reduction_report`) running numerical-only `SimpleImputer(median)` + `StandardScaler` + `PCA` (`no_pca` vs `0.90`, `0.95`, `0.99`) across base-6 and engineered-12 numeric spaces strictly inside training CV folds.
+  - Created and executed [`notebooks/05_Feature_Engineering_and_Preprocessing.ipynb`](../notebooks/05_Feature_Engineering_and_Preprocessing.ipynb) (`10/10` code cells, `0` errors), writing 4 Markdown reports and 4 charts under `reports/figures/phase05_*.png`.
+  - Created 4 comprehensive test modules (`tests/test_feature_engineering.py`, `test_preprocessing.py`, `test_feature_selection.py`, `test_dimensionality_reduction.py`) bringing total passing tests from `53` to `81`.
+  - Updated `docs/DECISIONS.md` (`DEC-017`), `docs/DATA_DICTIONARY.md`, `docs/PROJECT_PLAN.md`, `docs/PROJECT_STATUS.md`, and `docs/DEVELOPMENT_LOG.md`.
+- **Files Created:**
+  - `src/cardekho/feature_engineering.py`, `preprocessing.py`, `feature_selection.py`, `dimensionality_reduction.py`
+  - `tests/test_feature_engineering.py`, `test_preprocessing.py`, `test_feature_selection.py`, `test_dimensionality_reduction.py`
+  - `notebooks/05_Feature_Engineering_and_Preprocessing.ipynb`
+  - `reports/feature_engineering_report.md`, `preprocessing_experiments.md`, `feature_selection_report.md`, `dimensionality_reduction_report.md`
+  - `reports/figures/phase05_engineered_distributions.png`, `phase05_preprocessing_dims.png`, `phase05_feature_selection_stability.png`, `phase05_pca_explained_variance.png`
+- **Files Modified:**
+  - `docs/DATA_DICTIONARY.md`, `docs/DECISIONS.md`, `docs/PROJECT_PLAN.md`, `docs/PROJECT_STATUS.md`, `docs/DEVELOPMENT_LOG.md`
+- **Commands Executed & Actual Results:**
+  - `.\.venv-cardekho\Scripts\python.exe -m nbconvert --to notebook --execute --inplace notebooks\05_Feature_Engineering_and_Preprocessing.ipynb` -> exit code `0` (`10/10` code cells, `0` errors)
+  - `.\.venv-cardekho\Scripts\python.exe -m ruff check src tests` -> `All checks passed!`
+  - `.\.venv-cardekho\Scripts\python.exe -m ruff format --check src tests` -> `25 files already formatted`
+  - `.\.venv-cardekho\Scripts\python.exe -m pre_commit run --all-files` -> all 9 hooks passed
+  - `.\.venv-cardekho\Scripts\python.exe -m pytest --cov=cardekho --cov-report=term-missing` -> **81 passed, 0 warnings** (`93%` coverage)
+  - `uv pip check --python .\.venv-cardekho\Scripts\python.exe` -> `166` packages compatible
+  - Verified all raw, cleaned interim, and processed split SHA-256 checksums unchanged; `models/` still holds `.gitkeep` only.
+- **Next Steps:** Commit Phase 05 (`feat: complete phase 05 feature engineering and preprocessing`), deliver completion report, and await project-owner approval before starting Phase 06.

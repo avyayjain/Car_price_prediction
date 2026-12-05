@@ -1,33 +1,38 @@
 # Project Status — CarDekho Used-Car Price Intelligence
 
-- **Current Phase:** Phase 04 — Train/Validation/Test Splitting and Leakage-Safe Data Preparation (Completed — Pending Approval)
-- **Overall Status:** Phase 00–04 Complete; Phase 05 Not Started
+- **Current Phase:** Phase 05 — Feature Engineering and Leakage-Safe Preprocessing (Completed — Pending Approval)
+- **Overall Status:** Phase 00–05 Complete; Phase 06 Not Started
 - **Completed Phases:**
   - Phase 00: Project Setup and Environment — **Complete** (`0ca55479a25cf643f0c8374eddf6ce11417b94ee`)
   - Phase 01: Business Understanding and Dataset Acquisition — **Complete** (`c20252e10e506caa3e5fbde564a6fc7ea2875687`)
   - Phase 02: Data Understanding and Exploratory Data Analysis — **Complete** (`cb6cb7fdc36ad80ff2a472308dcaeff7af120a75` / `54977db6cd5963bd16faff85494f9f92e352e651`)
   - Pre-Phase-03 Environment Reconciliation — **Complete** (`requirements.txt` pins restored, `.venv-cardekho` Python `3.10.17` verified compatible via `uv pip check`)
   - Phase 03: Data Cleaning and Preparation — **Complete** (`dbd2b692583624cf8471f1e2ef6124c4209bd224` + `7593c80`)
-  - Phase 04: Train/Validation/Test Splitting and Leakage-Safe Data Preparation — **Complete (Pending Approval)**
+  - Phase 04: Train/Validation/Test Splitting and Leakage-Safe Data Preparation — **Complete** (`1c08164384df55c972004dfc3c9f4dddd4d772e7`)
+  - Phase 05: Feature Engineering and Leakage-Safe Preprocessing — **Complete (Pending Approval)**
 - **Not Started Phases:**
-  - Phase 05: Rough Dimensionality Reduction and Feature Selection — **Not Started**
+  - Phase 06: Regression Model Development — **Not Started**
 - **Current Tasks:**
-  - Commit Phase 04 deliverables (`feat: complete phase 04 data splitting and preparation`) and deliver completion report
+  - Commit Phase 05 deliverables (`feat: complete phase 05 feature engineering and preprocessing`) and deliver completion report
 - **Pending Tasks:**
-  - Await project-owner approval before starting Phase 05 (exploratory feature analysis strictly on `train.csv`)
-  - Push local `master` commits (`7593c80` and Phase 04 commit) to `origin/master` when desired (`origin/master` currently at `dbd2b69`)
+  - Await project-owner approval before starting Phase 06 (regression model comparison using Phase 05 cloneable pipelines on `train`/`validation` while keeping `test.csv` locked)
+  - Push local `master` commits when desired
 - **Blockers / Discrepancies:**
   - None (`0` errors across pytest, Ruff, pre-commit, notebook execution, and `uv pip check`)
 - **Latest Test Results:**
-  - `.\.venv-cardekho\Scripts\python.exe -m pytest --cov=cardekho --cov-report=term-missing` -> **53 passed, 0 warnings** (`92%` statement coverage)
+  - `.\.venv-cardekho\Scripts\python.exe -m pytest --cov=cardekho --cov-report=term-missing` -> **81 passed, 0 warnings** (`93%` statement coverage)
   - `.\.venv-cardekho\Scripts\python.exe -m ruff check src tests` -> **All checks passed!** (`0` errors)
-  - `.\.venv-cardekho\Scripts\python.exe -m ruff format --check src tests` -> **17 files already formatted** (`0` errors)
-  - `.\.venv-cardekho\Scripts\python.exe -m pre_commit run --all-files` -> all hooks passed
+  - `.\.venv-cardekho\Scripts\python.exe -m ruff format --check src tests` -> **25 files already formatted** (`0` errors)
+  - `.\.venv-cardekho\Scripts\python.exe -m pre_commit run --all-files` -> all 9 hooks passed
   - `uv pip check --python .\.venv-cardekho\Scripts\python.exe` -> **166** installed packages compatible
-  - `notebooks/04_Data_Splitting_and_Preparation.ipynb` -> executed cleanly (`10/10` code cells, `0` errors)
-  - Raw dataset integrity: `data/raw/cardekho_dataset.csv` (`15,411 × 14`, SHA-256 `72481e7f9dbe00166742504d68fa5be466a0f271271c536316e1bf1af96a38b0`) verified unmodified
-  - Cleaned interim dataset: `data/interim/cardekho_cleaned.csv` (`15,244 × 17`, SHA-256 `7e31c3276bce9e86d537c2b5737aa90143c556ae29a2c27eb918a74648cafd57`) verified unmodified
-  - Processed splits & manifest (`data/processed/`): `train.csv` (`10,670 × 18`), `validation.csv` (`2,287 × 18`), `test.csv` (`2,287 × 18`), `split_manifest.csv` (`15,244 × 6`) — reload & zero-leakage validated
-- **Latest Local Git Commit:** `7593c80` on `master` (Phase 04 commit pending; `origin/master` at `dbd2b69`)
-- **Next Action:** Commit Phase 04 deliverables, deliver final handover report, and await project-owner approval before starting Phase 05
+  - `notebooks/05_Feature_Engineering_and_Preprocessing.ipynb` -> executed cleanly (`10/10` code cells, `0` errors)
+  - Dataset & Split Integrity (unmodified SHA-256 verified):
+    - `data/raw/cardekho_dataset.csv`: `72481e7f9dbe00166742504d68fa5be466a0f271271c536316e1bf1af96a38b0`
+    - `data/interim/cardekho_cleaned.csv`: `7e31c3276bce9e86d537c2b5737aa90143c556ae29a2c27eb918a74648cafd57`
+    - `data/processed/train.csv`: `ee2d325679c0b4bb7ac2066f906010dcaef0022643bd5bc40af6d19ab8dd4f4b`
+    - `data/processed/validation.csv`: `38fd7262ef46d0e7bdf4100245cf41d71fc9b840aa1093986127b44649a189f3`
+    - `data/processed/test.csv`: `0768be6ed361309d9f421acc50b5d7dbd7802e39ade9e4dbf1a89d3dd8dd9b10`
+  - Models directory (`models/`): contains only `.gitkeep` (`0` final predictive models trained)
+- **Latest Local Git Commit:** `1c08164384df55c972004dfc3c9f4dddd4d772e7` on `master` (Phase 05 commit pending)
+- **Next Action:** Commit Phase 05 deliverables, deliver final handover report, and await project-owner approval before starting Phase 06
 - **Last Updated Date:** 2026-12-05

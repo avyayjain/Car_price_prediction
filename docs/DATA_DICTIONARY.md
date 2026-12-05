@@ -90,3 +90,21 @@
   - `price_bin` (`int64`): `0..9` price-quantile bin index (`pd.qcut(selling_price, q=10, duplicates='drop')`).
   - `price_bin_label` (`object`): Exact INR bin interval string.
   - `selling_price` (`int64`): Untransformed original INR target value for audit verification.
+
+---
+
+## 6. Candidate Engineered Features & Preprocessing Conventions — Phase 05 Output
+
+> **Note:** Phase 05 features are generated dynamically inside cloneable sklearn [`DomainFeatureEngineer`](../src/cardekho/feature_engineering.py) and preprocessing pipelines (`src/cardekho/preprocessing.py`) fitted strictly inside training CV folds (`data/processed/train.csv`). No full-dataset transformed CSV or persisted Phase 05 pipeline was written, and `validation.csv`/`test.csv` remain untouched.
+
+| # | Engineered Column | Formula | Train Non-Null / Missing (`10,670` rows) | Train Skewness | Domain Rationale & Caveats |
+|---|---|---|---|---:|---|
+| 1 | `km_per_year` | `km_driven / vehicle_age` (`NaN` if `vehicle_age == 0`) | 10,668 / 2 (`NaN`) | 37.5076 | Annualized odometer usage; cross-sectional snapshot reports integer `vehicle_age` only, so `vehicle_age == 0` stays `NaN` for fold-level median imputation. |
+| 2 | `log1p_km_driven` | `np.log1p(km_driven)` | 10,670 / 0 | -0.9990 | Compresses `km_driven` right-skew (`31.3027 -> -0.9990`) while preserving raw `km_driven`. |
+| 3 | `log1p_engine` | `np.log1p(engine)` | 10,670 / 0 | 0.6879 | Compresses `engine` displacement right-skew (`1.6813 -> 0.6879`) while preserving raw `engine`. |
+| 4 | `log1p_max_power` | `np.log1p(max_power)` | 10,670 / 0 | 0.7479 | Compresses `max_power` right-skew (`2.4291 -> 0.7479`) while preserving raw `max_power`. |
+| 5 | `age_x_km` | `vehicle_age * km_driven` | 10,670 / 0 | 9.7074 | Joint age × cumulative mileage wear interaction term. |
+| 6 | `power_to_engine_ratio` | `max_power / engine` (`NaN` if `engine <= 0`) | 10,670 / 0 | 0.2825 | Specific engine power output (BHP/cc), differentiating high-output/turbocharged powertrains. |
+
+- **Strict Schema & Leakage Rules:** [`StrictColumnValidator`](../src/cardekho/preprocessing.py) enforces the 11 approved base predictors (`DOMAIN_FEATURE_COLUMNS`), refuses extra unexpected columns instead of silently dropping them, and blocks `selling_price`, `record_id`, `Unnamed: 0`, `car_name`, and all five `dq_flag_*` columns.
+- **Imputation, Scaling, Rare Categories & Clipping:** Evaluated strictly inside 5-fold CV training folds (`PREPROCESSING_CONFIG_SPECS`, configs A–J) covering median numeric imputation (`keep_empty_features=True`), missingness indicators, `StandardScaler` vs `RobustScaler`, `most_frequent` vs `constant` (`"Unknown"`), rare-category OHE grouping (`min_frequency=20`, `handle_unknown="infrequent_if_exist"`), and `1%–99%` [`QuantileOutlierClipper`](../src/cardekho/preprocessing.py) without deleting rows.
