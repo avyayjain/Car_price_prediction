@@ -39,6 +39,7 @@ dependencies = [
     "joblib==1.4.2",
     "pyyaml==6.0.4",
     "python-dotenv==1.2.4",
+    "huggingface-hub==2.6.0",
 ]
 
 [project.optional-dependencies]

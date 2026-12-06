@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -28,6 +29,11 @@ from cardekho.currency import (
     convert_inr_series_to_eur,
     convert_inr_to_eur,
     format_eur,
+)
+from cardekho.model_artifact_bootstrap import (
+    BootstrappedArtifactsResult,
+    ensure_all_model_artifacts,
+    sanitize_secret_text,
 )
 
 PALETTE_PRIMARY = "#1D4ED8"
@@ -61,22 +67,63 @@ def _apply_editorial_layout(fig: go.Figure, *, title: str, height: int = 400) ->
     return fig
 
 
+@st.cache_resource(show_spinner="Verifying and caching approved model artifacts...")
+def cached_bootstrap_artifacts() -> BootstrappedArtifactsResult:
+    """Resolve and SHA-256 verify all four approved binaries (local dev or HF cache)."""
+    return ensure_all_model_artifacts()
+
+
 @st.cache_resource(show_spinner="Loading locked XGBoost final model artifact...")
 def cached_load_final_model() -> tuple[Any, dict[str, Any], ArtifactIntegrityReport]:
-    """Load and SHA-256 verify ``models/final_model.joblib`` once per app session."""
-    return load_final_model_verified()
+    """Load and SHA-256 verify ``final_model.joblib`` once per app session."""
+    boot = cached_bootstrap_artifacts()
+    return load_final_model_verified(model_path_override=boot.final_model_path)
 
 
 @st.cache_resource(show_spinner=False)
 def cached_comparison_registry() -> tuple[LoadedComparisonArtifact, ...]:
-    """Load read-only Top 4 comparison artifacts (non-retraining, zero test.csv access)."""
-    return load_comparison_model_registry()
+    """Load read-only Top 4 comparison artifacts (all four required, zero test.csv access)."""
+    boot = cached_bootstrap_artifacts()
+    return load_comparison_model_registry(
+        artifact_paths_override=boot.comparison_artifact_paths,
+        final_model_path_override=boot.final_model_path,
+        enforce_approved_hashes=True,
+        require_all_available=True,
+    )
 
 
 @st.cache_data(show_spinner=False)
+def _cached_verified_integrity_report(model_path_str: str) -> ArtifactIntegrityReport:
+    """Cache verified integrity report for an already-bootstrapped model path."""
+    return verify_artifact_integrity(model_path_override=Path(model_path_str))
+
+
 def cached_integrity_status() -> ArtifactIntegrityReport:
-    """Return cached artifact integrity report for status badges and diagnostics."""
-    return verify_artifact_integrity()
+    """Return integrity status across local or Hugging Face bootstrapped artifacts."""
+    try:
+        boot = cached_bootstrap_artifacts()
+    except Exception as exc:  # noqa: BLE001
+        safe_msg = sanitize_secret_text(str(exc))
+        base_report = verify_artifact_integrity()
+        combined_errors = (safe_msg, *(err for err in base_report.errors if err != safe_msg))
+        return ArtifactIntegrityReport(
+            model_path=base_report.model_path,
+            metadata_path=base_report.metadata_path,
+            lock_path=base_report.lock_path,
+            reference_schema_path=base_report.reference_schema_path,
+            model_exists=False,
+            model_sha256=None,
+            model_hash_verified=False,
+            metadata_verified=base_report.metadata_verified,
+            metadata_sha256=base_report.metadata_sha256,
+            lock_verified=base_report.lock_verified,
+            lock_sha256=base_report.lock_sha256,
+            reference_schema_exists=base_report.reference_schema_exists,
+            experiment_id=base_report.experiment_id,
+            errors=combined_errors,
+            warnings=base_report.warnings,
+        )
+    return _cached_verified_integrity_report(str(boot.final_model_path))
 
 
 @st.cache_data(show_spinner=False)

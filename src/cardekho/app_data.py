@@ -32,6 +32,11 @@ EXPECTED_EXPERIMENT_ID = "P07-TUNED-XGB-T012"
 EXPECTED_FINAL_MODEL_SHA256 = "9fe7c8b07865e83d13506480f42dabb5496d116bee3f0121922865c53350ca39"
 EXPECTED_FINAL_METADATA_SHA256 = "4d10be0bda852967cc8398c31e55c7bc32fb6c30fb6af7eb8ec2a113bec98611"
 EXPECTED_SELECTION_LOCK_SHA256 = "7f7c580801d1055d9b811c40f09115797e935b0df7295d5590cb7a7b82b40d61"
+EXPECTED_COMPARISON_MODEL_SHA256S: dict[str, str] = {
+    "svr": "3d03315129d0db37e73c1b2c83033c81e47523b73073ebe1efe63e549c256df5",
+    "random_forest": "cca916621391c79f4b2f528ab0d6ccda46b6369300920ed22b25bff981bc3fc7",
+    "catboost": "bbc0c5839aa4a93dbe4641f3442d72ea70d83b2c187662e476a72cfbd27107b0",
+}
 EXPECTED_TRAIN_SHA256 = "ee2d325679c0b4bb7ac2066f906010dcaef0022643bd5bc40af6d19ab8dd4f4b"
 EXPECTED_VALIDATION_SHA256 = "38fd7262ef46d0e7bdf4100245cf41d71fc9b840aa1093986127b44649a189f3"
 
@@ -1024,6 +1029,8 @@ def load_comparison_model_registry(
     comparison_dir_override: Path | None = None,
     artifact_paths_override: Mapping[str, Path | str] | None = None,
     final_model_path_override: Path | None = None,
+    enforce_approved_hashes: bool = False,
+    require_all_available: bool = False,
 ) -> tuple[LoadedComparisonArtifact, ...]:
     """Load read-only Top 4 comparison artifacts without retraining or reading test.csv."""
     root = resolve_project_root(project_root)
@@ -1120,6 +1127,14 @@ def load_comparison_model_registry(
             continue
 
         meta_path = resolved_path.with_name(f"{resolved_path.stem}_metadata.json")
+        if (
+            not meta_path.exists()
+            and spec.model_key in override_map
+            and comparison_dir_override is None
+        ):
+            repo_meta_path = (comp_dir / f"{spec.default_rel_path.stem}_metadata.json").resolve()
+            if repo_meta_path.exists():
+                meta_path = repo_meta_path
         assert_non_test_path(meta_path)
         if not meta_path.exists():
             loaded.append(
@@ -1164,6 +1179,23 @@ def load_comparison_model_registry(
 
         try:
             sha = compute_file_sha256(resolved_path)
+            if enforce_approved_hashes:
+                expected_sha = EXPECTED_COMPARISON_MODEL_SHA256S.get(spec.model_key)
+                if expected_sha is None or sha != expected_sha:
+                    loaded.append(
+                        LoadedComparisonArtifact(
+                            spec=spec,
+                            artifact_path=resolved_path,
+                            is_available=False,
+                            unavailable_reason=(
+                                f"{spec.display_name} binary SHA-256 verification failed: "
+                                f"got {sha}, expected {expected_sha}."
+                            ),
+                            artifact_sha256=sha,
+                            metadata=meta_payload,
+                        )
+                    )
+                    continue
             cand_model = joblib.load(resolved_path)
             valid, err = validate_comparison_pipeline_artifact(
                 cand_model,
@@ -1201,6 +1233,16 @@ def load_comparison_model_registry(
                     is_available=False,
                     unavailable_reason=f"Failed loading/validating artifact: {exc}",
                 )
+            )
+
+    if require_all_available:
+        missing_models = [item for item in loaded if not item.is_available]
+        if missing_models:
+            detail = "; ".join(
+                f"{item.spec.display_name}: {item.unavailable_reason}" for item in missing_models
+            )
+            raise ArtifactIntegrityError(
+                f"All four comparison models must pass verification before loading: {detail}"
             )
 
     return tuple(loaded)

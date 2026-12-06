@@ -407,3 +407,45 @@
   - `.\.venv-cardekho\Scripts\python.exe -m pre_commit run --all-files` -> all hooks passed cleanly
   - Verified all immutable dataset (`train.csv`, `validation.csv`, `test.csv`) and locked model (`final_model.joblib`, `final_model_metadata.json`, `model_selection_lock.json`, `provisional_phase06_candidate.joblib`) SHA-256 hashes remain bit-for-bit unchanged; during Phase 09, `test.csv` was read only for SHA-256 verification.
 - **Next Steps:** EUR display conversion committed locally; stop cleanly with no automatic remote push.
+
+---
+
+## 2026-12-06 — Phase 09 Enhancement: Private Hugging Face Hub Bootstrap for Streamlit Community Cloud
+
+- **Phase:** Phase 09 (Streamlit Community Cloud Artifact Hosting & Integrity Enforcement)
+- **Work Completed:**
+  - Pinned `huggingface-hub==2.6.0` in [`requirements.txt`](../requirements.txt) and [`pyproject.toml`](../pyproject.toml) (verified `172` compatible packages under Python `3.10.17` via `uv pip check`).
+  - Implemented [`src/cardekho/model_artifact_bootstrap.py`](../src/cardekho/model_artifact_bootstrap.py) (`APPROVED_HF_REPO_ID = "AvyayJain/cardekho-price-intelligence"`, `DEFAULT_HF_REVISION = "main"`, `REMOTE_ARTIFACT_SPECS`, `ArtifactBootstrapError`, `BootstrappedArtifactsResult`, `sanitize_secret_text()`, `resolve_model_cache_dir()`, `resolve_hf_credentials()`, `_download_and_verify_single_artifact()`, thread-safe `ensure_all_model_artifacts()`):
+    - Preserves local development workflow (`source="local"`, zero HF secrets or network calls when all four local binaries match SHA-256).
+    - For cloud/clean clones, checks persistent cache (`~/.cache/cardekho/models/` or `CARDEKHO_MODEL_CACHE_DIR`), re-verifies SHA-256 before reuse, discards corrupted cached copies, and downloads missing `.joblib` root files (`final_model.joblib`, `svr_rbf.joblib`, `random_forest.joblib`, `catboost.joblib`) using `HF_TOKEN` + `HF_REPO_ID` (+ optional `HF_REVISION`) from `st.secrets` or environment variables.
+    - Enforces SHA-256 verification inside temp staging before atomic `os.replace`, refuses partial `<4` model availability, and redacts any token patterns (`hf_...`) from diagnostic errors and logs.
+  - Updated [`src/cardekho/app_data.py`](../src/cardekho/app_data.py) (`EXPECTED_COMPARISON_MODEL_SHA256S`, `enforce_approved_hashes=True`, `require_all_available=True`, and committed `models/comparison/*_metadata.json` resolution when `.joblib` binaries reside in external cache paths).
+  - Updated [`app/components/charts.py`](../app/components/charts.py) (`@st.cache_resource` `cached_bootstrap_artifacts()`, wired `cached_load_final_model()`, `cached_comparison_registry()`, and `cached_integrity_status()`) and [`app/components/prediction_form.py`](../app/components/prediction_form.py) (safe UI degradation on Chapter 10 with `HF_TOKEN`/`HF_REPO_ID` cloud setup guidance while leaving Chapters `01`–`09` and `11` interactive).
+  - Created [`tests/test_hf_bootstrap.py`](../tests/test_hf_bootstrap.py) (`11` test functions covering all `18` mocked HF Hub, SHA-256 rejection, cache reuse/recovery, 4-model enforcement, local dev fallback, metadata/lock validation, zero-`data/` cloud simulation, and zero-token-leakage scenarios) and updated [`tests/test_phase09_app.py`](../tests/test_phase09_app.py) AST governance scan and clean-clone Chapter 10 check.
+  - Updated [`docs/USER_GUIDE.md`](../docs/USER_GUIDE.md), [`docs/PROJECT_STATUS.md`](../docs/PROJECT_STATUS.md), and [`docs/DEVELOPMENT_LOG.md`](../docs/DEVELOPMENT_LOG.md) with Streamlit Secrets instructions and explicit warnings never to commit real tokens or `.streamlit/secrets.toml`.
+- **Commands Executed & Actual Results:**
+  - `.\.venv-cardekho\Scripts\python.exe -m pytest --cov=cardekho --cov-report=term-missing` -> **151 passed** (`86%` coverage across `6,114` statements)
+  - `.\.venv-cardekho\Scripts\python.exe -m ruff check src tests app` -> `All checks passed!` (`0` errors)
+  - `.\.venv-cardekho\Scripts\python.exe -m ruff format --check src tests app` -> `73 files already formatted` (`0` errors)
+  - `uv pip check --python .\.venv-cardekho\Scripts\python.exe` -> `172` compatible packages
+  - `.\.venv-cardekho\Scripts\python.exe -m pre_commit run --all-files` -> all hooks passed cleanly
+  - Verified all four model binaries, `final_model_metadata.json`, `model_selection_lock.json`, and `data/processed/test.csv` SHA-256 hashes remain bit-for-bit unchanged.
+- **Next Steps:** Stop cleanly after verification without committing or pushing; await project-owner review.
+
+---
+
+## 2026-12-06 — Phase 09 Enhancement: Local `.env` Hugging Face Credential Configuration
+
+- **Phase:** Phase 09 (Dual-Environment Credential Resolution: Local `.env` + Streamlit Cloud `st.secrets`)
+- **Work Completed:**
+  - Verified [`.gitignore`](../.gitignore) already excludes `.env` and `.env.*` while tracking `!.env.example` (`git ls-files .env` empty; `git check-ignore .env` exits `0`), and verified `python-dotenv==1.2.4` is already pinned in [`requirements.txt`](../requirements.txt) and [`pyproject.toml`](../pyproject.toml).
+  - Updated [`src/cardekho/model_artifact_bootstrap.py`](../src/cardekho/model_artifact_bootstrap.py) with `load_project_dotenv(project_root, dotenv_path_override=None)` loading the explicit project-root `.env` (`resolve_project_root(project_root) / ".env"`) via `load_dotenv(..., override=False)` independent of `os.getcwd()`, and updated `resolve_hf_credentials()` + `ensure_all_model_artifacts()` to enforce `st.secrets` -> environment variables -> project-root `.env` while never creating/modifying `.env` or leaking token values.
+  - Updated [`.env.example`](../.env.example) with placeholder `HF_TOKEN=your_huggingface_read_token` and `HF_REPO_ID=AvyayJain/cardekho-price-intelligence` alongside existing `CARDEKHO_*` and `KAGGLE_*` templates.
+  - Updated [`app/components/prediction_form.py`](../app/components/prediction_form.py), [`docs/USER_GUIDE.md`](../docs/USER_GUIDE.md), [`docs/PROJECT_STATUS.md`](../docs/PROJECT_STATUS.md), and [`docs/DEVELOPMENT_LOG.md`](../docs/DEVELOPMENT_LOG.md) to reflect local `.env` + cloud App Secrets precedence.
+  - Extended [`tests/test_hf_bootstrap.py`](../tests/test_hf_bootstrap.py) (`test_dotenv_credential_loading_precedence_and_cwd_independence`, `test_dotenv_missing_file_missing_keys_and_no_token_leakage`, `test_dotenv_git_security_and_cloud_secrets_compatibility`) covering all 12 `.env` loading, precedence, CWD-independence, missing-file/key, zero-leakage, `.gitignore`, and Streamlit Cloud simulation assertions.
+- **Commands Executed & Actual Results:**
+  - `.\.venv-cardekho\Scripts\python.exe -m pytest --cov=cardekho --cov-report=term-missing -q` -> **154 passed** (`86%` coverage across `6,124` statements)
+  - `.\.venv-cardekho\Scripts\python.exe -m ruff check src tests app` -> `All checks passed!` (`0` errors)
+  - `.\.venv-cardekho\Scripts\python.exe -m ruff format --check src tests app` -> `73 files already formatted` (`0` errors)
+  - Verified `.env` is absent on disk in workspace root (user must populate local `.env` with their token if testing remote bootstrap), `.streamlit/secrets.toml` is absent, and all model/metadata/lock/`test.csv` SHA-256 hashes remain unchanged.
+- **Next Steps:** Run `pre-commit run --all-files`, `uv pip check`, and security/checksum verification; await project-owner review without committing or pushing.

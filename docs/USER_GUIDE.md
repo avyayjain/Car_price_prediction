@@ -75,6 +75,37 @@ $$\text{pct\_deviation} = \frac{\text{asking\_price} - \text{predicted\_price}}{
 
 - **Hard Validation Errors (Prediction Blocked):** Missing predictors, non-numeric or `NaN`/`Inf` inputs, negative `vehicle_age` or `km_driven`, non-positive `mileage`/`engine`/`max_power`, invalid seat counts, or mismatched `(brand, model)` selections.
 - **Transparent Warnings (Allowed with Caution):** Values outside the `1st–99th` percentile or min–max training range, `vehicle_age == 0` with `> 10,000` km (`DQ-04`), and `fuel_type == 'Electric'` (dataset contains only 4 `Electric`-labeled `Toyota Camry` `2,494` cc hybrids, `DQ-06`).
-- **Model Artifact Integrity:** On startup, [`src/cardekho/app_data.py`](../src/cardekho/app_data.py) verifies SHA-256 checksums for `models/final_model.joblib`, `models/final_model_metadata.json`, and `models/model_selection_lock.json`. If `models/final_model.joblib` is missing or altered, Chapters 01–09 and 11 remain browsable while Chapter 10 displays clear setup instructions instead of failing silently.
+- **Model Artifact Integrity:** On startup, [`src/cardekho/model_artifact_bootstrap.py`](../src/cardekho/model_artifact_bootstrap.py) and [`src/cardekho/app_data.py`](../src/cardekho/app_data.py) verify SHA-256 checksums across all four approved models (`models/final_model.joblib` and `models/comparison/{svr_rbf,random_forest,catboost}.joblib`) as well as `models/final_model_metadata.json`, `models/model_selection_lock.json`, and `models/comparison/*_metadata.json`. Locally, valid `models/` binaries load directly with zero network calls or Hugging Face secrets. If any binary is missing or fails SHA-256 verification, Chapters 01–09 and 11 remain browsable while Chapter 10 disables live inference and displays clear setup guidance.
 - **Test Dataset Governance (Phase 09):** During Phase 09, the test dataset was not loaded into a DataFrame, analysed, used for inference, training, feature selection, or application decisions. The file was read only for a SHA-256 integrity verification to confirm that its contents remained unchanged.
 - **Dataset Scope Limitations:** CarDekho listings omit city/state geography, physical inspection condition, accident/insurance history, service records, original ex-showroom prices, and verified negotiated transaction prices.
+
+---
+
+## 7. Streamlit Community Cloud Deployment & Private Hugging Face Hosting
+
+For hosted deployments (where `.joblib` binaries and `data/` CSVs are gitignored), [`src/cardekho/model_artifact_bootstrap.py`](../src/cardekho/model_artifact_bootstrap.py) downloads the four frozen/comparison binaries once into a persistent cache (`~/.cache/cardekho/models/`, overrideable via `CARDEKHO_MODEL_CACHE_DIR`), verifies every file's SHA-256 digest before reuse or promotion, and never retrains models or accesses `test.csv`.
+
+1. **Streamlit Cloud App Settings:**
+   - **Repository:** `avyayjain/Car_price_prediction` (`master`)
+   - **Main file path:** `app/Home.py`
+   - **Python version:** `3.10` (`requirements.txt` pins `huggingface-hub==2.6.0` and all compatible runtime dependencies; no raw/processed datasets are required at runtime)
+2. **Private Hugging Face Repository Files (`AvyayJain/cardekho-price-intelligence` root):**
+   - `final_model.joblib` (`SHA-256: 9fe7c8b07865e83d13506480f42dabb5496d116bee3f0121922865c53350ca39`)
+   - `svr_rbf.joblib` (`SHA-256: 3d03315129d0db37e73c1b2c83033c81e47523b73073ebe1efe63e549c256df5`)
+   - `random_forest.joblib` (`SHA-256: cca916621391c79f4b2f528ab0d6ccda46b6369300920ed22b25bff981bc3fc7`)
+   - `catboost.joblib` (`SHA-256: bbc0c5839aa4a93dbe4641f3442d72ea70d83b2c187662e476a72cfbd27107b0`)
+3. **Credential Configuration & Precedence (Cloud vs. Local Development):**
+   - **Precedence Order:** `st.secrets` (Streamlit Community Cloud) -> process environment variables -> local project-root `.env` (loaded CWD-independently via `load_project_dotenv()` with `override=False`).
+   - **Streamlit Community Cloud (`st.secrets` TOML):**
+     ```toml
+     HF_TOKEN = "hf_your_read_token_here"
+     HF_REPO_ID = "AvyayJain/cardekho-price-intelligence"
+     # Optional: defaults to "main"
+     # HF_REVISION = "main"
+     ```
+   - **Local Development (`.env`):** Copy [`.env.example`](../.env.example) to `.env` in the repository root and set your read-only token when testing remote cache bootstrap (no `.env` or secrets are required when valid `models/` binaries exist locally):
+     ```env
+     HF_TOKEN=hf_your_actual_token
+     HF_REPO_ID=AvyayJain/cardekho-price-intelligence
+     ```
+   - **Security Warning:** `.env` is excluded by `.gitignore`. **Never** commit real Hugging Face tokens, `.env`, or `.streamlit/secrets.toml` to Git, logs, or documentation.

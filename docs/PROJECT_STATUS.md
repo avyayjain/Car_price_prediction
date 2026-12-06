@@ -17,27 +17,30 @@
 - **Not Started Phases:**
   - None (all Phases 00–09 implemented and verified)
 - **Current Tasks:**
-  - Centralized INR-to-EUR UI conversion and ECB 4 December 2026 disclosure (`NO` automatic push to remote)
+  - Private Hugging Face Hub (`AvyayJain/cardekho-price-intelligence`) artifact bootstrap, SHA-256 cache verification, and explicit project-root `.env` credential support (`st.secrets` -> env vars -> local `.env` with `override=False`) for Streamlit Community Cloud and local development (`app/Home.py`, uncommitted for owner review — no automatic commit/push)
 - **Pending Tasks:**
-  - Optional project-owner review and manual remote push / deployment of `app/Home.py` if desired (local repository verified end-to-end; not deployed to production)
+  - Project-owner review, commit, push to GitHub, local `.env` token setup (if testing remote bootstrap locally), and Streamlit Cloud Secret configuration (`HF_TOKEN`, `HF_REPO_ID`)
 - **Blockers / Discrepancies:**
-  - None (`models/final_model.joblib` remains gitignored per repository policy while `models/model_selection_lock.json`, `models/final_model_metadata.json`, and `configs/app_reference_schema.json` are Git-tracked; external deployments must supply `models/final_model.joblib` or set `CARDEKHO_MODEL_PATH`, failing safely with clear guidance if absent).
+  - None (`models/*.joblib` remain gitignored per repository policy while `models/model_selection_lock.json`, `models/final_model_metadata.json`, `models/comparison/*_metadata.json`, and `configs/app_reference_schema.json` are Git-tracked; local dev loads verified `models/` binaries directly without HF secrets, `.env` provides optional local HF fallback without affecting Streamlit Community Cloud, and Streamlit Cloud securely fetches & SHA-256-verifies all 4 root `.joblib` files from private HF repo `AvyayJain/cardekho-price-intelligence` into `~/.cache/cardekho/models/`)
 - **Latest Test & Benchmark Results:**
-  - `.\.venv-cardekho\Scripts\python.exe -m pytest --cov=cardekho --cov-report=term-missing` -> **130 passed** (`85%` statement coverage across `5,527` statements; includes `14` Phase 09 currency-config, INR-to-EUR conversion, artifact-integrity, validation, inference, navigation, leakage-guard, metric-invariance, and Streamlit `AppTest` checks)
+  - `.\.venv-cardekho\Scripts\python.exe -m pytest --cov=cardekho --cov-report=term-missing` -> **154 passed** (`86%` statement coverage across `6,124` statements; includes `tests/test_hf_bootstrap.py` covering mocked HF Hub credentials/errors/SHA-256 verification/cache reuse/corruption recovery/cloud-without-`data/` simulation/zero-token-leakage plus 12 `.env` precedence/CWD-independence/Git-ignore assertions and `tests/test_phase09_app.py`)
   - `.\.venv-cardekho\Scripts\python.exe -m ruff check src tests app` -> **All checks passed!** (`0` errors)
-  - `.\.venv-cardekho\Scripts\python.exe -m ruff format --check src tests app` -> **70 files already formatted** (`0` errors)
-  - `uv pip check --python .\.venv-cardekho\Scripts\python.exe` -> **166** installed packages compatible
+  - `.\.venv-cardekho\Scripts\python.exe -m ruff format --check src tests app` -> **73 files already formatted** (`0` errors)
+  - `uv pip check --python .\.venv-cardekho\Scripts\python.exe` -> **172** installed packages compatible
   - `.\.venv-cardekho\Scripts\python.exe -m pre_commit run --all-files` -> all hooks pass cleanly
-  - **Live Browser Render Verification:** Headless Chromium spot checks confirmed clean hydration, EUR charts/metrics (`€898.12` Test MAE, `€4.98k – €17.43k` cluster medians), ECB exchange-rate disclosures (`1 EUR = 100.427 INR`, `4 December 2026`), and zero `₹` symbols or Streamlit exceptions.
+  - **Live Browser Render Verification:** Headless Chromium spot checks confirmed native Streamlit header/toolbar visibility, Presentation & Explore navigation, EUR charts/metrics (`€898.12` Test MAE, `€4.98k – €17.43k` cluster medians), all 4 models generating live EUR predictions in Chapter 10, ECB exchange-rate disclosures (`1 EUR = 100.427 INR`, `4 December 2026`), and zero `₹` symbols, token exposure, or Streamlit exceptions.
   - **Phase 09 Test Data Integrity Audit:** During Phase 09, the test dataset was not loaded into a DataFrame, analysed, used for inference, training, feature selection, or application decisions. The file was read only for a SHA-256 integrity verification to confirm that its contents remained unchanged.
-  - Locked Final Model & Dataset Integrity (all SHA-256 unchanged):
-    - `models/final_model.joblib` (gitignored): `9fe7c8b07865e83d13506480f42dabb5496d116bee3f0121922865c53350ca39`
+  - Locked Final Model, Comparison Artifacts & Dataset Integrity (all SHA-256 unchanged):
+    - `models/final_model.joblib` (gitignored / HF root): `9fe7c8b07865e83d13506480f42dabb5496d116bee3f0121922865c53350ca39`
+    - `models/comparison/svr_rbf.joblib` (gitignored / HF root): `3d03315129d0db37e73c1b2c83033c81e47523b73073ebe1efe63e549c256df5`
+    - `models/comparison/random_forest.joblib` (gitignored / HF root): `cca916621391c79f4b2f528ab0d6ccda46b6369300920ed22b25bff981bc3fc7`
+    - `models/comparison/catboost.joblib` (gitignored / HF root): `bbc0c5839aa4a93dbe4641f3442d72ea70d83b2c187662e476a72cfbd27107b0`
     - `models/final_model_metadata.json` (Git-tracked): `4d10be0bda852967cc8398c31e55c7bc32fb6c30fb6af7eb8ec2a113bec98611`
     - `models/model_selection_lock.json` (Git-tracked): `7f7c580801d1055d9b811c40f09115797e935b0df7295d5590cb7a7b82b40d61`
     - `models/provisional_phase06_candidate.joblib` (gitignored): `d74337525123d286a5b312d25b1e54c63878a0697f9ad011ae21df5f413fb248`
     - `data/processed/train.csv`: `ee2d325679c0b4bb7ac2066f906010dcaef0022643bd5bc40af6d19ab8dd4f4b`
     - `data/processed/validation.csv`: `38fd7262ef46d0e7bdf4100245cf41d71fc9b840aa1093986127b44649a189f3`
     - `data/processed/test.csv`: `0768be6ed361309d9f421acc50b5d7dbd7802e39ade9e4dbf1a89d3dd8dd9b10`
-- **Latest Published Remote Commit:** `e2902ad7982166ad945552039b3cecf1139783bb` (Phase 08 + audit reconciliation published on `origin/master`; Phase 09 committed locally)
-- **Next Action:** Project complete through Phase 09; await project-owner review before any remote push or hosted deployment
-- **Last Updated Date:** 2026-12-05
+- **Latest Published Remote Commit:** `3fb5e91c95d7a93e6039c011f59ac777fb4898fe` (`fix: restore native Streamlit header and toolbar` on `origin/master`)
+- **Next Action:** Await project-owner review before committing/pushing Hugging Face deployment support and configuring Streamlit Cloud secrets
+- **Last Updated Date:** 2026-12-06

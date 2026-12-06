@@ -556,6 +556,7 @@ def test_zero_test_csv_access_and_no_training_in_app_code() -> None:
         REPO_ROOT / "src" / "cardekho" / "app_data.py",
         REPO_ROOT / "src" / "cardekho" / "app_validation.py",
         REPO_ROOT / "src" / "cardekho" / "currency.py",
+        REPO_ROOT / "src" / "cardekho" / "model_artifact_bootstrap.py",
     ]
     for py_file in app_py_files:
         text = py_file.read_text(encoding="utf-8")
@@ -1552,30 +1553,31 @@ def test_top4_storytelling_claims_and_apptest_chapters() -> None:
     assert "No Optuna trials were run for SVR" in ch07_text
     assert "did not win every single validation metric" in ch07_text
 
-    # Chapter 10 check: fast XGBoost + Compare Top 4 Models expander
+    # Chapter 10 check: fast XGBoost + Compare Top 4 Models expander (strict 4-model bootstrap)
     at.sidebar.radio(key="_widget_explore_chapter").set_value("10 · Live Predictor").run()
     assert not at.exception
-    at.button(key="_run_predict_btn").click().run()
-    assert not at.exception
-    assert isinstance(at.session_state["pred_last_result"], PredictionResult)
-    ch10_text = _collect_rendered_ui_text(at)
-    assert "Final Selected Model: XGBoost" in ch10_text
-    assert "Loaded Model Provenance & Historical Benchmark Boundary" in ch10_text
-    assert "Compare Top 4 Models" in [exp.label for exp in at.expander]
-    comp_tables = [
-        el.value for el in at.dataframe if "Predicted Price (€)" in list(el.value.columns)
-    ]
-    assert len(comp_tables) == 1
-    comp_df = comp_tables[0]
-    assert list(comp_df["Model"]) == ["XGBoost", "SVR (RBF)", "Random Forest", "CatBoost"]
     if _local_comparison_binaries_present():
+        at.button(key="_run_predict_btn").click().run()
+        assert not at.exception
+        assert isinstance(at.session_state["pred_last_result"], PredictionResult)
+        ch10_text = _collect_rendered_ui_text(at)
+        assert "Final Selected Model: XGBoost" in ch10_text
+        assert "Loaded Model Provenance & Historical Benchmark Boundary" in ch10_text
+        assert "Compare Top 4 Models" in [exp.label for exp in at.expander]
+        comp_tables = [
+            el.value for el in at.dataframe if "Predicted Price (€)" in list(el.value.columns)
+        ]
+        assert len(comp_tables) == 1
+        comp_df = comp_tables[0]
+        assert list(comp_df["Model"]) == ["XGBoost", "SVR (RBF)", "Random Forest", "CatBoost"]
         assert all(str(val).startswith("€") for val in comp_df["Predicted Price (€)"])
         assert "Unavailable" not in ch10_text
         assert "data-testid='top4-provenance-table'" in ch10_text
         assert "Newly Refitted Comparison Artifact (Not Original Phase 06/07 Object)" in ch10_text
     else:
-        assert str(comp_df.loc[0, "Predicted Price (€)"]).startswith("€")
-        assert all(str(val) == "Unavailable" for val in comp_df.loc[1:, "Predicted Price (€)"])
+        assert len(at.error) >= 1
+        ch10_err_text = "\n".join(str(el.value) for el in [*at.error, *at.warning, *at.info])
+        assert "HF_TOKEN" in ch10_err_text or "HF_REPO_ID" in ch10_err_text
 
     # Chapter 11 check in Presentation mode: synthesis & trade-offs
     at.sidebar.radio(key="_widget_nav_mode").set_value(MODE_PRESENTATION).run()

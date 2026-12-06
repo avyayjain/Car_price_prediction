@@ -453,14 +453,16 @@ def render_live_prediction_section() -> None:
     integrity = cached_integrity_status()
     if not integrity.is_ready_for_inference:
         st.error(
-            "The locked final model artifact (`models/final_model.joblib`) failed availability or "
-            "integrity verification, so live inference is temporarily disabled."
+            "Model artifacts could not be bootstrapped or failed SHA-256 integrity verification, "
+            "so live inference and Top 4 comparison are disabled."
         )
         for err in integrity.errors:
             st.warning(err)
         st.info(
-            "See `README.md` and `docs/USER_GUIDE.md` for verified local setup and artifact "
-            "placement instructions. Chapters 01-09 and 11 remain fully interactive."
+            "For local development, keep all four verified `.joblib` binaries under `models/` or "
+            "set `HF_TOKEN` and `HF_REPO_ID` in a local project-root `.env` file. For Streamlit "
+            "Community Cloud, set `HF_TOKEN` and `HF_REPO_ID` in App Secrets (see "
+            "`docs/USER_GUIDE.md`). Chapters 01-09 and 11 remain fully interactive."
         )
         return
 
