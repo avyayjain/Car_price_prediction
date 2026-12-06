@@ -721,7 +721,7 @@ COMPARISON_MODEL_SPECS: tuple[ComparisonModelSpec, ...] = (
             "models/comparison/svr_rbf.joblib combining config_c_robust "
             "(RobustScaler + OneHotEncoder over the 11 DOMAIN_FEATURE_COLUMNS) with "
             "TransformedTargetRegressor(log1p/expm1) fitted strictly on non-test splits "
-            "(without reading test.csv)."
+            "(without parsing or using test.csv)."
         ),
     ),
     ComparisonModelSpec(
@@ -775,6 +775,7 @@ class LoadedComparisonArtifact:
     estimator: Any | None = None
     unavailable_reason: str | None = None
     artifact_sha256: str | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
 
 
 def _collect_pipeline_transformer_names(node: Any) -> set[str]:
@@ -795,6 +796,7 @@ def validate_comparison_pipeline_artifact(
     spec: ComparisonModelSpec,
     *,
     metadata: Mapping[str, Any] | None = None,
+    actual_sha256: str | None = None,
 ) -> tuple[bool, str | None]:
     """Validate schema, target inverse transform, estimator family, and preprocessing steps."""
     if not hasattr(artifact, "predict") or not callable(artifact.predict):
@@ -871,6 +873,13 @@ def validate_comparison_pipeline_artifact(
             )
         if isinstance(prep_step, NativeCategoricalPreprocessor):
             return False, "Expected OneHotEncoder baseline pipeline, got NativeCategorical."
+        disallowed_scalers = sorted({"StandardScaler", "RobustScaler"} & prep_types)
+        if disallowed_scalers:
+            return (
+                False,
+                f"{spec.display_name} artifact uses disallowed scaler(s) "
+                f"{', '.join(disallowed_scalers)} under config_a_baseline preprocessing.",
+            )
     elif spec.preprocessing_mode == "native_catboost_base":
         if not isinstance(prep_step, NativeCategoricalPreprocessor):
             return (
@@ -879,22 +888,131 @@ def validate_comparison_pipeline_artifact(
                 "(native_catboost_base) without OHE.",
             )
 
-    if metadata is not None:
+    if not spec.is_final_selected:
+        if not isinstance(metadata, Mapping) or not metadata:
+            return (
+                False,
+                "Missing or empty companion metadata JSON for non-final comparison artifact.",
+            )
+        test_accessed = metadata.get("test_set_accessed")
+        if test_accessed is True:
+            return False, "Rejected comparison metadata indicating test.csv access."
+        if test_accessed is not False:
+            return (
+                False,
+                "Comparison metadata must explicitly set boolean 'test_set_accessed': false.",
+            )
+
+        meta_exp_id = metadata.get("experiment_id")
+        if not isinstance(meta_exp_id, str) or meta_exp_id != spec.experiment_id:
+            return (
+                False,
+                f"Metadata experiment_id mismatch: {meta_exp_id!r} != {spec.experiment_id!r}.",
+            )
+
+        prep_cfg = metadata.get("preprocessing_configuration")
+        meta_prep = metadata.get("preprocessing_mode") or (
+            prep_cfg.get("preprocessing_mode") if isinstance(prep_cfg, Mapping) else None
+        )
+        if not isinstance(meta_prep, str) or meta_prep != spec.preprocessing_mode:
+            return (
+                False,
+                f"Metadata preprocessing_mode mismatch: {meta_prep!r} != "
+                f"{spec.preprocessing_mode!r}.",
+            )
+
+        meta_target = metadata.get("target_transform") or metadata.get("target_transformation")
+        if not isinstance(meta_target, str) or meta_target != spec.target_transform:
+            return (
+                False,
+                f"Metadata target_transform mismatch: {meta_target!r} != "
+                f"{spec.target_transform!r}.",
+            )
+
+        feat_schema = metadata.get("feature_schema")
+        meta_predictors = metadata.get("approved_predictor_names")
+        if meta_predictors is None and isinstance(feat_schema, Mapping):
+            meta_predictors = feat_schema.get("approved_predictor_names")
+        if (
+            not isinstance(meta_predictors, Sequence)
+            or isinstance(meta_predictors, str | bytes)
+            or list(meta_predictors) != expected_cols
+        ):
+            return (
+                False,
+                "Metadata approved_predictor_names missing or mismatched against frozen 11 "
+                "predictors.",
+            )
+        if isinstance(feat_schema, Mapping) and "approved_predictor_names" in feat_schema:
+            nested_predictors = feat_schema.get("approved_predictor_names")
+            if (
+                not isinstance(nested_predictors, Sequence)
+                or isinstance(nested_predictors, str | bytes)
+                or list(nested_predictors) != expected_cols
+            ):
+                return (
+                    False,
+                    "Metadata feature_schema.approved_predictor_names mismatched against "
+                    "frozen 11 predictors.",
+                )
+
+        meta_sha = metadata.get("artifact_sha256")
+        if not isinstance(meta_sha, str) or not meta_sha.strip():
+            return False, "Comparison metadata missing required 'artifact_sha256' checksum."
+        if not actual_sha256:
+            return (
+                False,
+                "Missing computed artifact SHA-256 for comparison checksum verification.",
+            )
+        if meta_sha.strip().lower() != str(actual_sha256).strip().lower():
+            return (
+                False,
+                f"Artifact SHA-256 mismatch against companion metadata: "
+                f"{meta_sha} != {actual_sha256}.",
+            )
+    elif metadata is not None:
         if metadata.get("test_set_accessed") is True:
             return False, "Rejected comparison metadata indicating test.csv access."
-        meta_prep = metadata.get("preprocessing_mode")
+        meta_exp_id = metadata.get("experiment_id")
+        if meta_exp_id and str(meta_exp_id) != spec.experiment_id:
+            return (
+                False,
+                f"Metadata experiment_id mismatch: {meta_exp_id!r} != {spec.experiment_id!r}.",
+            )
+        prep_cfg = metadata.get("preprocessing_configuration")
+        meta_prep = metadata.get("preprocessing_mode") or (
+            prep_cfg.get("preprocessing_mode") if isinstance(prep_cfg, Mapping) else None
+        )
         if meta_prep and str(meta_prep) != spec.preprocessing_mode:
             return (
                 False,
                 f"Metadata preprocessing_mode mismatch: {meta_prep!r} != "
                 f"{spec.preprocessing_mode!r}.",
             )
-        meta_target = metadata.get("target_transform")
+        meta_target = metadata.get("target_transform") or metadata.get("target_transformation")
         if meta_target and str(meta_target) != spec.target_transform:
             return (
                 False,
                 f"Metadata target_transform mismatch: {meta_target!r} != "
                 f"{spec.target_transform!r}.",
+            )
+        feat_schema = metadata.get("feature_schema")
+        meta_predictors = metadata.get("approved_predictor_names") or (
+            feat_schema.get("approved_predictor_names")
+            if isinstance(feat_schema, Mapping)
+            else None
+        )
+        if meta_predictors is not None and list(meta_predictors) != expected_cols:
+            return (
+                False,
+                "Metadata approved_predictor_names mismatch against frozen 11 predictors.",
+            )
+        meta_sha = metadata.get("artifact_sha256")
+        if meta_sha and actual_sha256 and str(meta_sha) != str(actual_sha256):
+            return (
+                False,
+                f"Artifact SHA-256 mismatch against companion metadata: "
+                f"{meta_sha} != {actual_sha256}.",
             )
 
     return True, None
@@ -928,11 +1046,25 @@ def load_comparison_model_registry(
             )
             assert_non_test_path(resolved_path)
             try:
-                fitted, _, report = load_final_model_verified(
+                fitted, meta, report = load_final_model_verified(
                     root,
                     model_path_override=resolved_path,
                 )
-                valid, err = validate_comparison_pipeline_artifact(fitted, spec)
+                xgb_meta = dict(meta)
+                xgb_meta.setdefault("experiment_id", EXPECTED_EXPERIMENT_ID)
+                xgb_meta.setdefault("artifact_origin", "frozen_phase07_final_model")
+                if "training_scope" not in xgb_meta and "train_validation_row_count" in meta:
+                    xgb_meta["training_scope"] = (
+                        f"train.csv + validation.csv "
+                        f"({int(meta['train_validation_row_count']):,} rows)"
+                    )
+                xgb_meta.setdefault("artifact_sha256", report.model_sha256)
+                valid, err = validate_comparison_pipeline_artifact(
+                    fitted,
+                    spec,
+                    metadata=xgb_meta,
+                    actual_sha256=report.model_sha256,
+                )
                 if not valid:
                     loaded.append(
                         LoadedComparisonArtifact(
@@ -940,6 +1072,7 @@ def load_comparison_model_registry(
                             artifact_path=resolved_path,
                             is_available=False,
                             unavailable_reason=err,
+                            metadata=xgb_meta,
                         )
                     )
                 else:
@@ -950,6 +1083,7 @@ def load_comparison_model_registry(
                             is_available=True,
                             estimator=fitted,
                             artifact_sha256=report.model_sha256,
+                            metadata=xgb_meta,
                         )
                     )
             except Exception as exc:  # noqa: BLE001
@@ -987,21 +1121,46 @@ def load_comparison_model_registry(
 
         meta_path = resolved_path.with_name(f"{resolved_path.stem}_metadata.json")
         assert_non_test_path(meta_path)
-        meta_payload: Mapping[str, Any] | None = None
-        if meta_path.exists():
-            try:
-                loaded_meta = load_json(meta_path)
-                meta_payload = loaded_meta if isinstance(loaded_meta, Mapping) else None
-            except Exception as exc:  # noqa: BLE001
-                loaded.append(
-                    LoadedComparisonArtifact(
-                        spec=spec,
-                        artifact_path=resolved_path,
-                        is_available=False,
-                        unavailable_reason=f"Invalid companion metadata JSON: {exc}",
-                    )
+        if not meta_path.exists():
+            loaded.append(
+                LoadedComparisonArtifact(
+                    spec=spec,
+                    artifact_path=resolved_path,
+                    is_available=False,
+                    unavailable_reason=(
+                        f"Missing required companion metadata JSON: '{meta_path.name}'."
+                    ),
                 )
-                continue
+            )
+            continue
+
+        try:
+            loaded_meta = load_json(meta_path)
+        except Exception as exc:  # noqa: BLE001
+            loaded.append(
+                LoadedComparisonArtifact(
+                    spec=spec,
+                    artifact_path=resolved_path,
+                    is_available=False,
+                    unavailable_reason=f"Invalid companion metadata JSON: {exc}",
+                )
+            )
+            continue
+
+        if not isinstance(loaded_meta, Mapping) or not loaded_meta:
+            loaded.append(
+                LoadedComparisonArtifact(
+                    spec=spec,
+                    artifact_path=resolved_path,
+                    is_available=False,
+                    unavailable_reason=(
+                        f"Companion metadata JSON is empty or malformed: '{meta_path.name}'."
+                    ),
+                )
+            )
+            continue
+
+        meta_payload = dict(loaded_meta)
 
         try:
             sha = compute_file_sha256(resolved_path)
@@ -1010,6 +1169,7 @@ def load_comparison_model_registry(
                 cand_model,
                 spec,
                 metadata=meta_payload,
+                actual_sha256=sha,
             )
             if not valid:
                 loaded.append(
@@ -1019,6 +1179,7 @@ def load_comparison_model_registry(
                         is_available=False,
                         unavailable_reason=err,
                         artifact_sha256=sha,
+                        metadata=meta_payload,
                     )
                 )
             else:
@@ -1029,6 +1190,7 @@ def load_comparison_model_registry(
                         is_available=True,
                         estimator=cand_model,
                         artifact_sha256=sha,
+                        metadata=meta_payload,
                     )
                 )
         except Exception as exc:  # noqa: BLE001

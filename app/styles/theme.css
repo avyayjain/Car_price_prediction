@@ -365,3 +365,73 @@ html, body, [class*="css"] {
     max-width: 100%;
     overflow-x: auto;
 }
+
+/* Full-Visibility Model Provenance Table */
+.provenance-table-wrap {
+    width: 100%;
+    margin: 0.45rem 0 0.85rem 0;
+    border: 1px solid var(--border-hairline);
+    border-radius: 10px;
+    background: var(--surface-card);
+    overflow: hidden;
+}
+
+table.provenance-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 0.81rem;
+    line-height: 1.4;
+    color: var(--ink-primary);
+}
+
+table.provenance-table thead th {
+    background: var(--surface-subtle);
+    color: var(--ink-secondary);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-align: left;
+    padding: 0.6rem 0.65rem;
+    border-bottom: 1px solid var(--border-hairline);
+    vertical-align: bottom;
+}
+
+table.provenance-table tbody td {
+    padding: 0.6rem 0.65rem;
+    border-bottom: 1px solid var(--border-hairline);
+    vertical-align: top;
+    overflow-wrap: break-word;
+    word-wrap: break-word;
+}
+
+table.provenance-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+table.provenance-table tbody tr:hover {
+    background: #F8FAFC;
+}
+
+table.provenance-table td.prov-model {
+    font-weight: 700;
+    color: var(--ink-primary);
+}
+
+table.provenance-table td.prov-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.75rem;
+    color: var(--ink-secondary);
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+table.provenance-table td.prov-sha {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.73rem;
+    line-height: 1.38;
+    color: #0F172A;
+    overflow-wrap: anywhere;
+    word-break: break-all;
+}

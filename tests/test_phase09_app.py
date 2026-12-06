@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 import shutil
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -44,12 +45,16 @@ from app.components.prediction_form import (
     DEFAULT_ASKING_PRICE_EUR,
     build_prediction_download_payload,
     build_top4_comparison_table,
+    build_top4_provenance_html,
+    build_top4_provenance_table,
     init_prediction_state,
     reset_prediction_state,
     sync_brand_model_state,
 )
+from sklearn.compose import ColumnTransformer, TransformedTargetRegressor
+from sklearn.ensemble import RandomForestRegressor
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import StandardScaler
+from sklearn.preprocessing import OneHotEncoder, RobustScaler, StandardScaler
 from sklearn.svm import SVR
 from streamlit.testing.v1 import AppTest
 
@@ -78,7 +83,20 @@ from cardekho.app_validation import (
     resolve_brand_model_selection,
     validate_vehicle_inputs,
 )
-from cardekho.cleaning_rules import CATEGORICAL_DOMAIN_COLUMNS, DOMAIN_FEATURE_COLUMNS
+from cardekho.cleaning_rules import (
+    CATEGORICAL_DOMAIN_COLUMNS,
+    DOMAIN_FEATURE_COLUMNS,
+)
+from cardekho.comparison_artifacts import (
+    ARTIFACT_ORIGIN_LABEL,
+    CAT_T022_PARAMS,
+    RF_T023_PARAMS,
+    TEST_DATA_INTEGRITY_STATEMENT,
+    TRAINING_SCOPE_LABEL,
+    get_benchmark_comparison_build_specs,
+    refit_and_save_comparison_artifacts,
+)
+from cardekho.config import load_config
 from cardekho.currency import (
     CURRENCY_CONFIG,
     EXCHANGE_RATE_DISCLOSURE,
@@ -96,6 +114,16 @@ from cardekho.model_registry import RANDOM_STATE, ModelExperimentSpec, _catboost
 from cardekho.modeling import build_model_pipeline
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def _local_comparison_binaries_present() -> bool:
+    """Return True iff all gitignored local Option A comparison binaries & metadata exist."""
+    comp_dir = REPO_ROOT / "models" / "comparison"
+    return all(
+        (comp_dir / build.artifact_filename).exists()
+        and (comp_dir / f"{Path(build.artifact_filename).stem}_metadata.json").exists()
+        for build in get_benchmark_comparison_build_specs()
+    )
 
 
 class _SyntheticPredictor:
@@ -679,7 +707,11 @@ def test_test_csv_checksum_untouched() -> None:
 
 
 def test_streamlit_apptest_persistent_header_presentation_and_explore() -> None:
-    """Verify persistent top header renders across Presentation, Explore, and Focus modes."""
+    """Verify persistent top header and native Streamlit toolbar config across modes."""
+    streamlit_cfg = (REPO_ROOT / ".streamlit" / "config.toml").read_text(encoding="utf-8")
+    assert 'toolbarMode = "auto"' in streamlit_cfg
+    assert 'toolbarMode = "minimal"' not in streamlit_cfg
+
     theme_css = (REPO_ROOT / "app" / "styles" / "theme.css").read_text(encoding="utf-8")
     assert ".app-top-header" in theme_css
     assert "padding-top: 4.5rem !important;" in theme_css
@@ -892,6 +924,7 @@ def _fit_tiny_top4_comparison_dir(comp_dir: Path) -> None:
         pipe.fit(x_syn, y_syn)
         out_path = comp_dir / fname
         joblib.dump(pipe, out_path)
+        art_sha = compute_file_sha256(out_path)
         meta_path = out_path.with_name(f"{out_path.stem}_metadata.json")
         meta_path.write_text(
             json.dumps(
@@ -899,7 +932,12 @@ def _fit_tiny_top4_comparison_dir(comp_dir: Path) -> None:
                     "experiment_id": spec.experiment_id,
                     "preprocessing_mode": spec.preprocessing_mode,
                     "target_transform": spec.target_transform,
+                    "training_scope": TRAINING_SCOPE_LABEL,
+                    "artifact_origin": ARTIFACT_ORIGIN_LABEL,
+                    "approved_predictor_names": list(APPROVED_PREDICTOR_COLUMNS),
+                    "artifact_sha256": art_sha,
                     "test_set_accessed": False,
+                    "test_data_usage_statement": TEST_DATA_INTEGRITY_STATEMENT,
                 }
             ),
             encoding="utf-8",
@@ -974,7 +1012,7 @@ def test_top4_comparison_with_all_four_validated_artifacts(tmp_path: Path) -> No
 
 
 def test_top4_comparison_handles_unavailable_invalid_and_test_paths(tmp_path: Path) -> None:
-    """Verify missing/invalid comparison artifacts degrade cleanly without faking or test.csv."""
+    """Verify live registry behavior (4-model local or clean-clone fallback) & failure safety."""
     schema = load_reference_schema(REPO_ROOT)
     val_res = validate_vehicle_inputs(_valid_synthetic_payload(), schema)
     assert val_res.cleaned_df is not None
@@ -983,20 +1021,58 @@ def test_top4_comparison_handles_unavailable_invalid_and_test_paths(tmp_path: Pa
     xgb_result = predict_vehicle_price(xgb_model, val_res.cleaned_df)
     input_df = build_input_df_from_summary(xgb_result.input_summary)
 
-    # 1. Live repository currently freezes XGBoost only -> benchmark models must report Unavailable
+    # 1. Live repository registry (4 models locally; 1+3 Unavailable on clean clone)
     live_reg = load_comparison_model_registry(REPO_ROOT)
     live_comp = compare_top4_models(xgb_result, input_df, live_reg)
-    assert live_comp.available_count == 1
-    assert live_comp.unavailable_count == 3
-    assert live_comp.entries[0].is_available is True
-    assert live_comp.entries[0].predicted_price_eur == pytest.approx(xgb_result.predicted_price_eur)
-    for entry in live_comp.entries[1:]:
+    if _local_comparison_binaries_present():
+        assert live_comp.available_count == 4
+        assert live_comp.unavailable_count == 0
+        for idx, entry in enumerate(live_comp.entries):
+            assert entry.is_available is True
+            assert entry.predicted_price_inr is not None and entry.predicted_price_inr > 0
+            assert entry.predicted_price_eur is not None and entry.predicted_price_eur > 0
+            assert entry.formatted_price_eur.startswith("€")
+            assert entry.artifact_sha256 is not None and len(entry.artifact_sha256) == 64
+            assert entry.training_scope == TRAINING_SCOPE_LABEL
+            if idx == 0:
+                assert entry.artifact_origin == "frozen_phase07_final_model"
+            else:
+                assert entry.artifact_origin == ARTIFACT_ORIGIN_LABEL
+
+        prov_df = build_top4_provenance_table(live_comp)
+        assert list(prov_df["Model"]) == ["XGBoost", "SVR (RBF)", "Random Forest", "CatBoost"]
+        assert "Frozen Phase 07 Final Model" in prov_df.loc[0, "Artifact Origin"]
+        assert (
+            prov_df.loc[1, "Artifact Origin"]
+            == "Newly Refitted Comparison Artifact (Not Original Phase 06/07 Object)"
+        )
+        for row_idx in range(4):
+            assert len(str(prov_df.loc[row_idx, "Artifact SHA-256"])) == 64
+            assert "..." not in str(prov_df.loc[row_idx, "Artifact SHA-256"])
+    else:
+        assert live_comp.available_count == 1
+        assert live_comp.unavailable_count == 3
+        assert live_comp.entries[0].is_available is True
+        assert all(not entry.is_available for entry in live_comp.entries[1:])
+
+    # 2. Empty comparison directory -> only XGBoost available, 3 benchmark models Unavailable
+    empty_dir = tmp_path / "empty_comparison"
+    empty_dir.mkdir(parents=True, exist_ok=True)
+    empty_reg = load_comparison_model_registry(REPO_ROOT, comparison_dir_override=empty_dir)
+    empty_comp = compare_top4_models(xgb_result, input_df, empty_reg)
+    assert empty_comp.available_count == 1
+    assert empty_comp.unavailable_count == 3
+    assert empty_comp.entries[0].is_available is True
+    assert empty_comp.entries[0].predicted_price_eur == pytest.approx(
+        xgb_result.predicted_price_eur
+    )
+    for entry in empty_comp.entries[1:]:
         assert entry.is_available is False
         assert entry.formatted_price_eur == "Unavailable"
         assert entry.unavailable_reason is not None
         assert entry.requirements_note is not None
 
-    # 2. Partial availability: only SVR exists and validates; RF + CatBoost remain Unavailable
+    # 3. Partial availability: only SVR exists and validates; RF + CatBoost remain Unavailable
     partial_dir = tmp_path / "partial"
     _fit_tiny_top4_comparison_dir(partial_dir)
     (partial_dir / "random_forest.joblib").unlink()
@@ -1008,7 +1084,7 @@ def test_top4_comparison_handles_unavailable_invalid_and_test_paths(tmp_path: Pa
     assert partial_comp.entries[1].display_name == "SVR (RBF)"
     assert partial_comp.entries[1].is_available is True
 
-    # 3. Wrong preprocessing / missing log1p wrapper must be rejected safely
+    # 4. Wrong preprocessing / missing log1p wrapper must be rejected safely
     bad_svr = Pipeline(steps=[("scaler", StandardScaler()), ("svr", SVR(kernel="rbf"))])
     bad_svr_path = partial_dir / "svr_rbf.joblib"
     joblib.dump(bad_svr, bad_svr_path)
@@ -1016,15 +1092,31 @@ def test_top4_comparison_handles_unavailable_invalid_and_test_paths(tmp_path: Pa
     assert rejected_reg[1].is_available is False
     assert rejected_reg[1].unavailable_reason is not None
 
-    # 4. Unsafe test_set_accessed metadata flag must be rejected
+    # 5. Unsafe test_set_accessed metadata flag & tampered SHA-256 must be rejected
     full_dir = tmp_path / "unsafe_meta"
     _fit_tiny_top4_comparison_dir(full_dir)
     (full_dir / "random_forest_metadata.json").write_text(
         json.dumps(
             {
+                "experiment_id": "P07-TUNED-RF-T023",
                 "preprocessing_mode": "config_a_baseline",
                 "target_transform": "log1p",
+                "approved_predictor_names": list(APPROVED_PREDICTOR_COLUMNS),
+                "artifact_sha256": compute_file_sha256(full_dir / "random_forest.joblib"),
                 "test_set_accessed": True,
+            }
+        ),
+        encoding="utf-8",
+    )
+    (full_dir / "catboost_metadata.json").write_text(
+        json.dumps(
+            {
+                "experiment_id": "P07-TUNED-CAT-T022",
+                "preprocessing_mode": "native_catboost_base",
+                "target_transform": "log1p",
+                "approved_predictor_names": list(APPROVED_PREDICTOR_COLUMNS),
+                "artifact_sha256": "0" * 64,
+                "test_set_accessed": False,
             }
         ),
         encoding="utf-8",
@@ -1032,13 +1124,396 @@ def test_top4_comparison_handles_unavailable_invalid_and_test_paths(tmp_path: Pa
     unsafe_reg = load_comparison_model_registry(REPO_ROOT, comparison_dir_override=full_dir)
     assert unsafe_reg[2].is_available is False
     assert "test.csv" in str(unsafe_reg[2].unavailable_reason)
+    assert unsafe_reg[3].is_available is False
+    assert "SHA-256" in str(unsafe_reg[3].unavailable_reason)
 
-    # 5. Blocking test.csv path overrides
+    # 6. Blocking test.csv path overrides
     with pytest.raises(PermissionError):
         load_comparison_model_registry(
             REPO_ROOT,
             artifact_paths_override={"svr": REPO_ROOT / "data" / "processed" / "test.csv"},
         )
+
+
+def test_comparison_artifacts_build_specs_and_metadata_audit() -> None:
+    """Verify Option A specs, test-data integrity wording, and local metadata when present."""
+    specs = get_benchmark_comparison_build_specs()
+    assert [(b.model_key, b.artifact_filename, b.spec.experiment_id) for b in specs] == [
+        ("svr", "svr_rbf.joblib", "P06-14-SVR-ROBUST-LOG1P"),
+        ("random_forest", "random_forest.joblib", "P07-TUNED-RF-T023"),
+        ("catboost", "catboost.joblib", "P07-TUNED-CAT-T022"),
+    ]
+    assert specs[0].spec.preprocessing_mode == "config_c_robust"
+    assert specs[1].spec.preprocessing_mode == "config_a_baseline"
+    assert specs[2].spec.preprocessing_mode == "native_catboost_base"
+    assert all(b.spec.target_transform == "log1p" for b in specs)
+
+    builder_source = (REPO_ROOT / "src" / "cardekho" / "comparison_artifacts.py").read_text(
+        encoding="utf-8"
+    )
+    assert (
+        "The test dataset was not parsed, loaded into a DataFrame, analysed, or used for "
+        in builder_source
+    )
+    assert "Raw file bytes were read solely for SHA-256 integrity" in builder_source
+    tree = ast.parse(builder_source)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            lower_val = node.value.lower()
+            if "test.csv" in lower_val:
+                assert (
+                    "not parsed, loaded into a dataframe" in lower_val
+                    or "raw file bytes" in lower_val
+                )
+        if isinstance(node, ast.Call):
+            for arg in [*node.args, *(kw.value for kw in node.keywords)]:
+                if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+                    assert "test.csv" not in arg.value.lower()
+
+    if _local_comparison_binaries_present():
+        comp_dir = REPO_ROOT / "models" / "comparison"
+        for build in specs:
+            art_path = comp_dir / build.artifact_filename
+            meta_path = art_path.with_name(f"{art_path.stem}_metadata.json")
+            assert art_path.exists(), f"Missing Option A artifact: {art_path}"
+            assert meta_path.exists(), f"Missing Option A metadata: {meta_path}"
+
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            assert meta["artifact_origin"] == ARTIFACT_ORIGIN_LABEL
+            assert meta["is_original_phase06_07_object"] is False
+            assert meta["experiment_id"] == build.spec.experiment_id
+            assert meta["preprocessing_mode"] == build.spec.preprocessing_mode
+            assert meta["target_transform"] == "log1p"
+            assert meta["training_scope"] == TRAINING_SCOPE_LABEL
+            assert meta["train_validation_row_count"] == 12957
+            assert meta["test_set_accessed"] is False
+            assert meta["test_data_usage_statement"] == TEST_DATA_INTEGRITY_STATEMENT
+            assert meta["approved_predictor_names"] == list(APPROVED_PREDICTOR_COLUMNS)
+            assert meta["feature_schema"]["approved_predictor_names"] == list(
+                APPROVED_PREDICTOR_COLUMNS
+            )
+            assert meta["artifact_sha256"] == compute_file_sha256(art_path)
+            assert isinstance(meta["hyperparameters"], dict) and meta["hyperparameters"]
+            assert isinstance(meta["package_versions"], dict) and meta["package_versions"]
+            if build.model_key == "random_forest":
+                assert meta["serialization_compression"] == "zlib (compress=3)"
+
+
+def test_exact_frozen_comparison_hyperparameters() -> None:
+    """Verify exact frozen Phase 06/07 hyperparameters on build specs & local metadata."""
+    specs_by_key = {b.model_key: b.spec for b in get_benchmark_comparison_build_specs()}
+
+    svr_params = specs_by_key["svr"].params_dict()
+    assert svr_params["kernel"] == "rbf"
+    assert svr_params["C"] == pytest.approx(10.0)
+    assert svr_params["gamma"] == "scale"
+    assert svr_params["epsilon"] == pytest.approx(0.1)
+    assert svr_params["cache_size"] == 1000
+
+    rf_params = specs_by_key["random_forest"].params_dict()
+    for key, val in RF_T023_PARAMS.items():
+        if isinstance(val, float):
+            assert rf_params[key] == pytest.approx(val)
+        else:
+            assert rf_params[key] == val
+
+    cat_params = specs_by_key["catboost"].params_dict()
+    for key, val in CAT_T022_PARAMS.items():
+        if isinstance(val, float):
+            assert cat_params[key] == pytest.approx(val)
+        else:
+            assert cat_params[key] == val
+
+    if _local_comparison_binaries_present():
+        comp_dir = REPO_ROOT / "models" / "comparison"
+        svr_meta = json.loads((comp_dir / "svr_rbf_metadata.json").read_text(encoding="utf-8"))
+        assert svr_meta["hyperparameters"]["kernel"] == "rbf"
+        assert svr_meta["hyperparameters"]["C"] == pytest.approx(10.0)
+        assert svr_meta["hyperparameters"]["epsilon"] == pytest.approx(0.1)
+
+        rf_meta = json.loads((comp_dir / "random_forest_metadata.json").read_text(encoding="utf-8"))
+        for key, val in RF_T023_PARAMS.items():
+            assert rf_meta["hyperparameters"][key] == (
+                pytest.approx(val) if isinstance(val, float) else val
+            )
+
+        cat_meta = json.loads((comp_dir / "catboost_metadata.json").read_text(encoding="utf-8"))
+        for key, val in CAT_T022_PARAMS.items():
+            assert cat_meta["hyperparameters"][key] == (
+                pytest.approx(val) if isinstance(val, float) else val
+            )
+
+
+def test_refit_and_save_comparison_artifacts_isolated_synthetic(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Exercise refit_and_save_comparison_artifacts end-to-end on synthetic train/val CSVs."""
+    x_syn, y_syn = _synthetic_training_frame()
+    syn_df = x_syn.copy()
+    syn_df.insert(0, "record_id", [f"SYN-{i:04d}" for i in range(len(syn_df))])
+    syn_df["selling_price"] = y_syn.to_numpy()
+
+    proc_dir = tmp_path / "data" / "processed"
+    proc_dir.mkdir(parents=True, exist_ok=True)
+    train_csv = proc_dir / "train.csv"
+    val_csv = proc_dir / "validation.csv"
+    syn_df.iloc[:10].to_csv(train_csv, index=False)
+    syn_df.iloc[10:].to_csv(val_csv, index=False)
+
+    train_sha = compute_file_sha256(train_csv)
+    val_sha = compute_file_sha256(val_csv)
+
+    monkeypatch.setattr("cardekho.comparison_artifacts.EXPECTED_TRAIN_SHA256", train_sha)
+    monkeypatch.setattr("cardekho.comparison_artifacts.EXPECTED_VALIDATION_SHA256", val_sha)
+    monkeypatch.setattr(
+        "cardekho.comparison_artifacts.EXPECTED_COMBINED_TRAIN_VAL_ROWS",
+        len(syn_df),
+    )
+
+    base_cfg = load_config(REPO_ROOT / "configs" / "config.yaml")
+    syn_cfg = replace(
+        base_cfg,
+        data=replace(base_cfg.data, processed_dir=proc_dir),
+        artifacts=replace(base_cfg.artifacts, models_dir=tmp_path / "models"),
+        logging=replace(base_cfg.logging, log_file=tmp_path / "logs" / "refit.log"),
+    )
+
+    out_dir = tmp_path / "refit_out"
+    summary = refit_and_save_comparison_artifacts(syn_cfg, output_dir=out_dir)
+    assert set(summary) == {"svr", "random_forest", "catboost"}
+
+    for key, info in summary.items():
+        art_path = Path(info["artifact_path"])
+        meta_path = Path(info["metadata_path"])
+        assert art_path.exists()
+        assert meta_path.exists()
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        assert meta["test_set_accessed"] is False
+        assert meta["test_data_usage_statement"] == TEST_DATA_INTEGRITY_STATEMENT
+        assert meta["artifact_sha256"] == compute_file_sha256(art_path)
+        assert meta["approved_predictor_names"] == list(APPROVED_PREDICTOR_COLUMNS)
+        if key == "random_forest":
+            assert meta["serialization_compression"] == "zlib (compress=3)"
+            # Verify zlib magic header (0x78) confirms compression is active on RF artifact
+            assert art_path.read_bytes()[:1] == b"\x78"
+
+    reg = load_comparison_model_registry(REPO_ROOT, comparison_dir_override=out_dir)
+    assert all(item.is_available for item in reg)
+
+
+def test_strict_metadata_and_artifact_rejection_cases(tmp_path: Path) -> None:
+    """Verify strict rejection for corrupted binaries, bad metadata, and disallowed scalers."""
+    x_syn, y_syn = _synthetic_training_frame()
+
+    def _base_valid_dir(sub: str) -> Path:
+        d = tmp_path / sub
+        _fit_tiny_top4_comparison_dir(d)
+        return d
+
+    # 1. Corrupted / unpickleable .joblib
+    d_corrupt = _base_valid_dir("corrupt")
+    (d_corrupt / "svr_rbf.joblib").write_bytes(b"corrupted-not-a-joblib-stream")
+    reg_corrupt = load_comparison_model_registry(REPO_ROOT, comparison_dir_override=d_corrupt)
+    assert reg_corrupt[1].is_available is False
+    assert "Failed loading/validating" in str(reg_corrupt[1].unavailable_reason)
+
+    # 2. Missing companion metadata JSON
+    d_missing_meta = _base_valid_dir("missing_meta")
+    (d_missing_meta / "random_forest_metadata.json").unlink()
+    reg_missing_meta = load_comparison_model_registry(
+        REPO_ROOT, comparison_dir_override=d_missing_meta
+    )
+    assert reg_missing_meta[2].is_available is False
+    assert "Missing required companion metadata JSON" in str(reg_missing_meta[2].unavailable_reason)
+
+    # 3. Empty {} companion metadata JSON
+    d_empty_meta = _base_valid_dir("empty_meta")
+    (d_empty_meta / "catboost_metadata.json").write_text("{}", encoding="utf-8")
+    reg_empty_meta = load_comparison_model_registry(REPO_ROOT, comparison_dir_override=d_empty_meta)
+    assert reg_empty_meta[3].is_available is False
+    assert "empty" in str(reg_empty_meta[3].unavailable_reason).lower()
+
+    # 4. experiment_id mismatch
+    d_bad_exp = _base_valid_dir("bad_exp")
+    svr_meta = json.loads((d_bad_exp / "svr_rbf_metadata.json").read_text(encoding="utf-8"))
+    svr_meta["experiment_id"] = "WRONG-EXP-999"
+    (d_bad_exp / "svr_rbf_metadata.json").write_text(json.dumps(svr_meta), encoding="utf-8")
+    reg_bad_exp = load_comparison_model_registry(REPO_ROOT, comparison_dir_override=d_bad_exp)
+    assert reg_bad_exp[1].is_available is False
+    assert "experiment_id mismatch" in str(reg_bad_exp[1].unavailable_reason)
+
+    # 5. approved_predictor_names mismatch & missing
+    d_bad_preds = _base_valid_dir("bad_preds")
+    rf_meta = json.loads((d_bad_preds / "random_forest_metadata.json").read_text(encoding="utf-8"))
+    rf_meta["approved_predictor_names"] = ["brand", "model"]
+    (d_bad_preds / "random_forest_metadata.json").write_text(json.dumps(rf_meta), encoding="utf-8")
+    cb_meta = json.loads((d_bad_preds / "catboost_metadata.json").read_text(encoding="utf-8"))
+    cb_meta.pop("approved_predictor_names", None)
+    (d_bad_preds / "catboost_metadata.json").write_text(json.dumps(cb_meta), encoding="utf-8")
+    reg_bad_preds = load_comparison_model_registry(REPO_ROOT, comparison_dir_override=d_bad_preds)
+    assert reg_bad_preds[2].is_available is False
+    assert "approved_predictor_names" in str(reg_bad_preds[2].unavailable_reason)
+    assert reg_bad_preds[3].is_available is False
+    assert "approved_predictor_names" in str(reg_bad_preds[3].unavailable_reason)
+
+    # 6. artifact_sha256 missing or mismatched
+    d_bad_sha = _base_valid_dir("bad_sha")
+    rf_meta_sha = json.loads(
+        (d_bad_sha / "random_forest_metadata.json").read_text(encoding="utf-8")
+    )
+    rf_meta_sha.pop("artifact_sha256", None)
+    (d_bad_sha / "random_forest_metadata.json").write_text(
+        json.dumps(rf_meta_sha), encoding="utf-8"
+    )
+    cb_meta_sha = json.loads((d_bad_sha / "catboost_metadata.json").read_text(encoding="utf-8"))
+    cb_meta_sha["artifact_sha256"] = "f" * 64
+    (d_bad_sha / "catboost_metadata.json").write_text(json.dumps(cb_meta_sha), encoding="utf-8")
+    reg_bad_sha = load_comparison_model_registry(REPO_ROOT, comparison_dir_override=d_bad_sha)
+    assert reg_bad_sha[2].is_available is False
+    assert "artifact_sha256" in str(reg_bad_sha[2].unavailable_reason)
+    assert reg_bad_sha[3].is_available is False
+    assert "SHA-256 mismatch" in str(reg_bad_sha[3].unavailable_reason)
+
+    # 7. test_set_accessed missing (not explicitly False) or True
+    d_missing_flag = _base_valid_dir("missing_test_flag")
+    svr_meta_flag = json.loads(
+        (d_missing_flag / "svr_rbf_metadata.json").read_text(encoding="utf-8")
+    )
+    svr_meta_flag.pop("test_set_accessed", None)
+    (d_missing_flag / "svr_rbf_metadata.json").write_text(
+        json.dumps(svr_meta_flag), encoding="utf-8"
+    )
+    reg_missing_flag = load_comparison_model_registry(
+        REPO_ROOT, comparison_dir_override=d_missing_flag
+    )
+    assert reg_missing_flag[1].is_available is False
+    assert "test_set_accessed" in str(reg_missing_flag[1].unavailable_reason)
+
+    # 8. Incorrect preprocessing: StandardScaler & RobustScaler rejected under config_a_baseline
+    num_predictors = [c for c in DOMAIN_FEATURE_COLUMNS if c not in CATEGORICAL_DOMAIN_COLUMNS]
+    for scaler_name, scaler_cls in (("std", StandardScaler), ("rob", RobustScaler)):
+        d_scaler = _base_valid_dir(f"bad_rf_{scaler_name}")
+        prep = ColumnTransformer(
+            transformers=[
+                ("num", Pipeline([("scaler", scaler_cls())]), num_predictors),
+                (
+                    "cat",
+                    OneHotEncoder(handle_unknown="ignore"),
+                    list(CATEGORICAL_DOMAIN_COLUMNS),
+                ),
+            ]
+        )
+        bad_rf = TransformedTargetRegressor(
+            regressor=Pipeline(
+                steps=[
+                    ("prep", prep),
+                    ("regressor", RandomForestRegressor(n_estimators=5, random_state=RANDOM_STATE)),
+                ]
+            ),
+            func=np.log1p,
+            inverse_func=np.expm1,
+        )
+        bad_rf.fit(x_syn, y_syn)
+        rf_art_path = d_scaler / "random_forest.joblib"
+        joblib.dump(bad_rf, rf_art_path)
+        bad_rf_meta = json.loads(
+            (d_scaler / "random_forest_metadata.json").read_text(encoding="utf-8")
+        )
+        bad_rf_meta["artifact_sha256"] = compute_file_sha256(rf_art_path)
+        (d_scaler / "random_forest_metadata.json").write_text(
+            json.dumps(bad_rf_meta), encoding="utf-8"
+        )
+        reg_scaler = load_comparison_model_registry(REPO_ROOT, comparison_dir_override=d_scaler)
+        assert reg_scaler[2].is_available is False
+        assert "disallowed scaler" in str(reg_scaler[2].unavailable_reason)
+
+
+def test_provenance_unspecified_fallback_and_full_hash_html(tmp_path: Path) -> None:
+    """Verify missing training_scope displays 'Unspecified' and HTML shows complete 64-char SHA."""
+    comp_dir = tmp_path / "prov_comp"
+    _fit_tiny_top4_comparison_dir(comp_dir)
+
+    svr_meta_path = comp_dir / "svr_rbf_metadata.json"
+    svr_meta = json.loads(svr_meta_path.read_text(encoding="utf-8"))
+    svr_meta.pop("training_scope", None)
+    svr_meta_path.write_text(json.dumps(svr_meta), encoding="utf-8")
+
+    schema = load_reference_schema(REPO_ROOT)
+    val_res = validate_vehicle_inputs(_valid_synthetic_payload(), schema)
+    assert val_res.cleaned_df is not None
+    xgb_model, _, _ = load_final_model_verified(REPO_ROOT)
+    xgb_result = predict_vehicle_price(xgb_model, val_res.cleaned_df)
+    input_df = build_input_df_from_summary(xgb_result.input_summary)
+
+    reg = load_comparison_model_registry(REPO_ROOT, comparison_dir_override=comp_dir)
+    comp = compare_top4_models(xgb_result, input_df, reg)
+    assert comp.entries[1].training_scope == "Unspecified"
+
+    prov_df = build_top4_provenance_table(comp)
+    assert list(prov_df.columns) == [
+        "Model",
+        "Experiment ID",
+        "Pipeline",
+        "Training Scope",
+        "Artifact Origin",
+        "Artifact SHA-256",
+    ]
+    assert prov_df.loc[1, "Training Scope"] == "Unspecified"
+    assert (
+        prov_df.loc[1, "Artifact Origin"]
+        == "Newly Refitted Comparison Artifact (Not Original Phase 06/07 Object)"
+    )
+
+    expected_svr_sha = compute_file_sha256(comp_dir / "svr_rbf.joblib")
+    assert prov_df.loc[1, "Artifact SHA-256"] == expected_svr_sha
+    assert len(str(prov_df.loc[1, "Artifact SHA-256"])) == 64
+
+    prov_html = build_top4_provenance_html(prov_df)
+    assert "data-testid='top4-provenance-table'" in prov_html
+    assert "Artifact SHA-256" in prov_html
+    assert expected_svr_sha in prov_html
+    assert "Newly Refitted Comparison Artifact (Not Original Phase 06/07 Object)" in prov_html
+    assert "..." not in prov_html
+
+
+def test_apptest_ch10_compare_top4_renders_four_eur_rows_with_synthetic_registry(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Unconditionally verify Chapter 10 renders 4 EUR rows & full SHA provenance in AppTest."""
+    comp_dir = tmp_path / "apptest_comp"
+    _fit_tiny_top4_comparison_dir(comp_dir)
+    syn_reg = load_comparison_model_registry(REPO_ROOT, comparison_dir_override=comp_dir)
+
+    monkeypatch.setattr(
+        "app.components.prediction_form.cached_comparison_registry",
+        lambda: syn_reg,
+    )
+
+    at = AppTest.from_file(str(REPO_ROOT / "app" / "Home.py"), default_timeout=30)
+    at.run()
+    assert not at.exception
+
+    at.button(key="_hero_open_pred").click().run()
+    assert not at.exception
+    at.button(key="_run_predict_btn").click().run()
+    assert not at.exception
+
+    comp_tables = [
+        el.value for el in at.dataframe if "Predicted Price (€)" in list(el.value.columns)
+    ]
+    assert len(comp_tables) == 1
+    comp_df = comp_tables[0]
+    assert list(comp_df["Model"]) == ["XGBoost", "SVR (RBF)", "Random Forest", "CatBoost"]
+    assert all(str(val).startswith("€") for val in comp_df["Predicted Price (€)"])
+    assert not (comp_df["Predicted Price (€)"] == "Unavailable").any()
+
+    rendered_md = "\n".join(str(el.value) for el in at.markdown)
+    assert "data-testid='top4-provenance-table'" in rendered_md
+    for item in syn_reg:
+        assert item.artifact_sha256 is not None and len(item.artifact_sha256) == 64
+        assert item.artifact_sha256 in rendered_md
 
 
 def test_top4_storytelling_claims_and_apptest_chapters() -> None:
@@ -1077,7 +1552,7 @@ def test_top4_storytelling_claims_and_apptest_chapters() -> None:
     assert "No Optuna trials were run for SVR" in ch07_text
     assert "did not win every single validation metric" in ch07_text
 
-    # Chapter 10 check: fast primary XGBoost + Compare Top 4 Models expander
+    # Chapter 10 check: fast XGBoost + Compare Top 4 Models expander
     at.sidebar.radio(key="_widget_explore_chapter").set_value("10 · Live Predictor").run()
     assert not at.exception
     at.button(key="_run_predict_btn").click().run()
@@ -1085,7 +1560,22 @@ def test_top4_storytelling_claims_and_apptest_chapters() -> None:
     assert isinstance(at.session_state["pred_last_result"], PredictionResult)
     ch10_text = _collect_rendered_ui_text(at)
     assert "Final Selected Model: XGBoost" in ch10_text
+    assert "Loaded Model Provenance & Historical Benchmark Boundary" in ch10_text
     assert "Compare Top 4 Models" in [exp.label for exp in at.expander]
+    comp_tables = [
+        el.value for el in at.dataframe if "Predicted Price (€)" in list(el.value.columns)
+    ]
+    assert len(comp_tables) == 1
+    comp_df = comp_tables[0]
+    assert list(comp_df["Model"]) == ["XGBoost", "SVR (RBF)", "Random Forest", "CatBoost"]
+    if _local_comparison_binaries_present():
+        assert all(str(val).startswith("€") for val in comp_df["Predicted Price (€)"])
+        assert "Unavailable" not in ch10_text
+        assert "data-testid='top4-provenance-table'" in ch10_text
+        assert "Newly Refitted Comparison Artifact (Not Original Phase 06/07 Object)" in ch10_text
+    else:
+        assert str(comp_df.loc[0, "Predicted Price (€)"]).startswith("€")
+        assert all(str(val) == "Unavailable" for val in comp_df.loc[1:, "Predicted Price (€)"])
 
     # Chapter 11 check in Presentation mode: synthesis & trade-offs
     at.sidebar.radio(key="_widget_nav_mode").set_value(MODE_PRESENTATION).run()

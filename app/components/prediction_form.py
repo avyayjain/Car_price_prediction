@@ -242,13 +242,85 @@ def build_top4_comparison_table(comparison: Top4ComparisonResult) -> pd.DataFram
     return pd.DataFrame(rows)
 
 
+def build_top4_provenance_table(comparison: Top4ComparisonResult) -> pd.DataFrame:
+    """Format verified model-artifact origin, training scope, and full SHA-256 metadata."""
+    origin_labels = {
+        "frozen_phase07_final_model": "Frozen Phase 07 Final Model",
+        "newly_refitted_comparison_artifact_not_recovered_original": (
+            "Newly Refitted Comparison Artifact (Not Original Phase 06/07 Object)"
+        ),
+    }
+    rows: list[dict[str, str]] = []
+    for entry in comparison.entries:
+        if entry.is_available:
+            origin_str = origin_labels.get(
+                entry.artifact_origin or "",
+                entry.artifact_origin or "Verified Local Artifact",
+            )
+            scope_str = (
+                entry.training_scope.strip()
+                if entry.training_scope and entry.training_scope.strip()
+                else "Unspecified"
+            )
+            sha_str = entry.artifact_sha256 if entry.artifact_sha256 else "Unavailable"
+        else:
+            origin_str = "Unavailable"
+            scope_str = "Not loaded"
+            sha_str = "—"
+
+        rows.append(
+            {
+                "Model": entry.display_name,
+                "Experiment ID": entry.experiment_id,
+                "Pipeline": f"{entry.preprocessing_mode} + {entry.target_transform}",
+                "Training Scope": scope_str,
+                "Artifact Origin": origin_str,
+                "Artifact SHA-256": sha_str,
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def build_top4_provenance_html(prov_df: pd.DataFrame) -> str:
+    """Render the 6-column provenance table with full wrapping and zero horizontal clipping."""
+    col_widths = ("11%", "17%", "17%", "15%", "20%", "20%")
+    colgroup = "".join(f"<col style='width:{w};'>" for w in col_widths)
+    headers = "".join(f"<th>{html.escape(str(col))}</th>" for col in prov_df.columns)
+
+    body_rows: list[str] = []
+    for _, row in prov_df.iterrows():
+        cells: list[str] = []
+        for idx, col in enumerate(prov_df.columns):
+            val = html.escape(str(row[col]))
+            if idx == 0:
+                css_cls = "prov-model"
+            elif idx in (1, 2):
+                css_cls = "prov-code"
+            elif idx == 5:
+                css_cls = "prov-sha"
+            else:
+                css_cls = ""
+            cls_attr = f" class='{css_cls}'" if css_cls else ""
+            cells.append(f"<td{cls_attr}>{val}</td>")
+        body_rows.append(f"<tr>{''.join(cells)}</tr>")
+
+    return (
+        "<div class='provenance-table-wrap' data-testid='top4-provenance-table'>"
+        "<table class='provenance-table'>"
+        f"<colgroup>{colgroup}</colgroup>"
+        f"<thead><tr>{headers}</tr></thead>"
+        f"<tbody>{''.join(body_rows)}</tbody>"
+        "</table></div>"
+    )
+
+
 def _render_top4_comparison_section(result: PredictionResult) -> None:
     """Render optional collapsed-by-default Compare Top 4 Models panel."""
     with st.expander("Compare Top 4 Models", expanded=False):
         st.info(
             "**Final Selected Model: XGBoost (`P07-TUNED-XGB-T012`)** — All other candidates "
-            "below are benchmark models evaluated under their exact Phase 06/07 preprocessing "
-            "and `log1p`/`expm1` target inverse transformation rules."
+            "below are benchmark comparison models evaluated under their exact Phase 06/07 "
+            "preprocessing and `log1p`/`expm1` target inverse transformation rules."
         )
         try:
             input_df = build_input_df_from_summary(result.input_summary)
@@ -266,6 +338,10 @@ def _render_top4_comparison_section(result: PredictionResult) -> None:
             use_container_width=True,
         )
 
+        st.markdown("##### Loaded Model Provenance & Historical Benchmark Boundary")
+        prov_df = build_top4_provenance_table(comparison)
+        st.markdown(build_top4_provenance_html(prov_df), unsafe_allow_html=True)
+
         for note in comparison.comparison_notes:
             st.caption(note)
 
@@ -277,10 +353,9 @@ def _render_top4_comparison_section(result: PredictionResult) -> None:
                 for e in missing_entries
             )
             st.warning(
-                "Some benchmark model families cannot generate live predictions here because "
-                "Phases 06–07 persisted benchmark metrics in `reports/` but froze only the "
-                "selected XGBoost pipeline (`models/final_model.joblib`). No model is retrained, "
-                "refitted, or approximated at runtime:\n" + bullets
+                "Some benchmark model families cannot generate live predictions because validated "
+                "comparison artifacts are missing or failed verification. No model is retrained, "
+                "refitted, or approximated inside the Streamlit runtime:\n" + bullets
             )
 
 

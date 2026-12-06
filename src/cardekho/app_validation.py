@@ -471,6 +471,9 @@ class Top4ComparisonEntry:
     pct_diff_vs_xgb: float | None = None
     unavailable_reason: str | None = None
     requirements_note: str | None = None
+    training_scope: str | None = None
+    artifact_origin: str | None = None
+    artifact_sha256: str | None = None
 
 
 @dataclass(frozen=True)
@@ -530,6 +533,16 @@ def compare_top4_models(
 
     for item in comparison_registry:
         spec = item.spec
+        meta = item.metadata if isinstance(item.metadata, Mapping) else {}
+        raw_scope = meta.get("training_scope")
+        training_scope = (
+            str(raw_scope).strip()
+            if raw_scope is not None and str(raw_scope).strip()
+            else "Unspecified"
+        )
+        artifact_origin = str(meta.get("artifact_origin") or "") or None
+        artifact_sha256 = item.artifact_sha256 or (str(meta.get("artifact_sha256") or "") or None)
+
         if spec.is_final_selected:
             entries.append(
                 Top4ComparisonEntry(
@@ -550,6 +563,9 @@ def compare_top4_models(
                     pct_diff_vs_xgb=0.0,
                     unavailable_reason=None,
                     requirements_note=spec.requirements_note,
+                    training_scope=training_scope,
+                    artifact_origin=artifact_origin or "frozen_phase07_final_model",
+                    artifact_sha256=artifact_sha256,
                 )
             )
             available_count += 1
@@ -574,6 +590,9 @@ def compare_top4_models(
                         or f"Validated artifact missing at {spec.default_rel_path.as_posix()}."
                     ),
                     requirements_note=spec.requirements_note,
+                    training_scope=training_scope,
+                    artifact_origin=artifact_origin,
+                    artifact_sha256=artifact_sha256,
                 )
             )
             unavailable_count += 1
@@ -608,6 +627,9 @@ def compare_top4_models(
                     pct_diff_vs_xgb=pct_diff_vs_xgb,
                     unavailable_reason=None,
                     requirements_note=spec.requirements_note,
+                    training_scope=training_scope,
+                    artifact_origin=artifact_origin,
+                    artifact_sha256=artifact_sha256,
                 )
             )
             available_count += 1
@@ -627,16 +649,25 @@ def compare_top4_models(
                     formatted_price_eur="Unavailable",
                     unavailable_reason=f"Benchmark inference failed safely: {exc}",
                     requirements_note=spec.requirements_note,
+                    training_scope=training_scope,
+                    artifact_origin=artifact_origin,
+                    artifact_sha256=artifact_sha256,
                 )
             )
             unavailable_count += 1
 
     notes = (
-        "All available predictions are executed in native INR space through each model's "
-        "exact validated preprocessing and log1p/expm1 inverse transform, then converted once "
-        f"to EUR ({CURRENCY_CONFIG.rate_label}).",
-        "Differences arise from structural inductive biases: sequential residual gradient boosting "
-        "(XGBoost & CatBoost), smooth margin-kernel interpolation in scaled space (SVR RBF), "
+        "All available predictions run in native INR space through each model's exact validated "
+        "preprocessing and log1p/expm1 inverse transform, then convert once to EUR "
+        f"({CURRENCY_CONFIG.rate_label}).",
+        "Provenance boundary: XGBoost (P07-TUNED-XGB-T012) uses the frozen Phase 07 final model, "
+        "whereas SVR, Random Forest, and CatBoost are newly refitted comparison artifacts (not "
+        "recovered original Phase 06/07 objects) fitted strictly on train.csv + validation.csv "
+        "(12,957 rows) without accessing test.csv.",
+        "Historical Phase 06/07 validation metrics in Chapters 06–07 and reports/ remain preserved "
+        "unchanged from their original train.csv-only (10,670-row) evaluations.",
+        "Forecast differences reflect inductive bias: sequential residual gradient boosting "
+        "(XGBoost & CatBoost), smooth RBF kernel interpolation in scaled space (SVR), "
         "and variance-reducing bootstrap tree averaging (Random Forest).",
     )
     return Top4ComparisonResult(

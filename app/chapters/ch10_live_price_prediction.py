@@ -14,15 +14,17 @@ def render() -> None:
     render_chapter_header(
         get_chapter_meta(10),
         "Interactive single-vehicle inference powered by the frozen XGBoost final model "
-        "(P07-TUNED-XGB-T012 · config_a_baseline + log1p), plus an optional Compare Top 4 Models "
-        "view alongside SVR (RBF), Random Forest, and CatBoost where validated artifacts exist.",
+        "(P07-TUNED-XGB-T012 · config_a_baseline + log1p), with an optional Compare Top 4 Models "
+        "panel comparing live EUR predictions against SVR (RBF), Random Forest, and CatBoost.",
     )
 
     render_live_prediction_section()
 
     render_takeaway(
         "Live valuation runs first through the verified final_model.joblib XGBoost pipeline so the core "
-        "estimate remains instant. Expanding Compare Top 4 Models evaluates any validated benchmark pipelines "
-        f"under identical schema rules without retraining, converting outputs once to EUR ({EXCHANGE_RATE_DISCLOSURE}).",
-        source_ref="Phase 07 & Phase 09 · models/final_model.joblib, src/cardekho/app_data.py, src/cardekho/app_validation.py & src/cardekho/currency.py",
+        "estimate remains instant. Expanding Compare Top 4 Models evaluates SVR (RBF), Random Forest, "
+        "and CatBoost via newly refitted train + validation (12,957-row) comparison pipelines — "
+        "strictly separated from test.csv and from historical train.csv-only Phase 06/07 validation "
+        f"metrics — converting all outputs once to EUR ({EXCHANGE_RATE_DISCLOSURE}).",
+        source_ref="Phase 07 & Phase 09 · models/final_model.joblib, models/comparison/*, src/cardekho/app_data.py, src/cardekho/app_validation.py & src/cardekho/currency.py",
     )
