@@ -11,7 +11,7 @@ gatherUsageStats = false
 
 [client]
 showErrorDetails = false
-toolbarMode = "minimal"
+toolbarMode = "auto"
 
 [server]
 headless = true
