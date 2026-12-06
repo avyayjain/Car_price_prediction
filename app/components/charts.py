@@ -93,37 +93,49 @@ def cached_comparison_registry() -> tuple[LoadedComparisonArtifact, ...]:
 
 
 @st.cache_data(show_spinner=False)
-def _cached_verified_integrity_report(model_path_str: str) -> ArtifactIntegrityReport:
+def _cached_verified_integrity_report(
+    model_path_str: str,
+    metadata_sha256: str | None = None,
+    lock_sha256: str | None = None,
+) -> ArtifactIntegrityReport:
     """Cache verified integrity report for an already-bootstrapped model path."""
+    _ = (metadata_sha256, lock_sha256)
     return verify_artifact_integrity(model_path_override=Path(model_path_str))
 
 
 def cached_integrity_status() -> ArtifactIntegrityReport:
-    """Return integrity status across local or Hugging Face bootstrapped artifacts."""
+    """Return integrity status across metadata/lock manifests and bootstrapped binaries."""
+    static_report = verify_artifact_integrity(check_model_binary=False)
+    if not (static_report.metadata_verified and static_report.lock_verified):
+        return static_report
+
     try:
         boot = cached_bootstrap_artifacts()
     except Exception as exc:  # noqa: BLE001
         safe_msg = sanitize_secret_text(str(exc))
-        base_report = verify_artifact_integrity()
-        combined_errors = (safe_msg, *(err for err in base_report.errors if err != safe_msg))
+        combined_errors = (safe_msg, *(err for err in static_report.errors if err != safe_msg))
         return ArtifactIntegrityReport(
-            model_path=base_report.model_path,
-            metadata_path=base_report.metadata_path,
-            lock_path=base_report.lock_path,
-            reference_schema_path=base_report.reference_schema_path,
+            model_path=static_report.model_path,
+            metadata_path=static_report.metadata_path,
+            lock_path=static_report.lock_path,
+            reference_schema_path=static_report.reference_schema_path,
             model_exists=False,
             model_sha256=None,
             model_hash_verified=False,
-            metadata_verified=base_report.metadata_verified,
-            metadata_sha256=base_report.metadata_sha256,
-            lock_verified=base_report.lock_verified,
-            lock_sha256=base_report.lock_sha256,
-            reference_schema_exists=base_report.reference_schema_exists,
-            experiment_id=base_report.experiment_id,
+            metadata_verified=static_report.metadata_verified,
+            metadata_sha256=static_report.metadata_sha256,
+            lock_verified=static_report.lock_verified,
+            lock_sha256=static_report.lock_sha256,
+            reference_schema_exists=static_report.reference_schema_exists,
+            experiment_id=static_report.experiment_id,
             errors=combined_errors,
-            warnings=base_report.warnings,
+            warnings=static_report.warnings,
         )
-    return _cached_verified_integrity_report(str(boot.final_model_path))
+    return _cached_verified_integrity_report(
+        str(boot.final_model_path),
+        static_report.metadata_sha256,
+        static_report.lock_sha256,
+    )
 
 
 @st.cache_data(show_spinner=False)

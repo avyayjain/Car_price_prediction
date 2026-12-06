@@ -122,9 +122,12 @@ def render_landing() -> None:
             )
         else:
             st.warning(
-                "Story chapters 01–09 and 11 are ready. Live inference in Chapter 10 requires the "
-                "verified `models/final_model.joblib` binary (see Deployment Guide in `README.md`)."
+                "Story chapters 01–09 and 11 are ready. Live inference in Chapter 10 is unavailable "
+                "until all four verified model artifacts are bootstrapped (from local `models/` or "
+                "private Hugging Face via `HF_TOKEN` and `HF_REPO_ID`; see `docs/USER_GUIDE.md`)."
             )
+            if integrity.errors:
+                st.caption(f"Integrity diagnostic: {integrity.errors[0]}")
 
     with right:
         st.markdown("### What You Will Learn (11 Chapters)")

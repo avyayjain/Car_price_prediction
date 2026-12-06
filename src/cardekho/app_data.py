@@ -306,6 +306,7 @@ def verify_artifact_integrity(
     expected_model_sha256: str = EXPECTED_FINAL_MODEL_SHA256,
     expected_metadata_sha256: str = EXPECTED_FINAL_METADATA_SHA256,
     expected_lock_sha256: str = EXPECTED_SELECTION_LOCK_SHA256,
+    check_model_binary: bool = True,
 ) -> ArtifactIntegrityReport:
     """Inspect and cryptographically verify Phase 07 model, metadata, lock, and app schema."""
     root = resolve_project_root(project_root)
@@ -366,24 +367,26 @@ def verify_artifact_integrity(
         except Exception as exc:  # noqa: BLE001
             errors.append(f"Invalid model_selection_lock.json: {exc}")
 
-    model_exists = model_path.exists()
+    model_exists = False
     model_sha256: str | None = None
     model_hash_verified = False
-    if not model_exists:
-        errors.append(
-            f"Final model binary not found at '{model_path}'. Because '.joblib' binaries are "
-            "ignored in Git, ensure 'models/final_model.joblib' is present locally or set "
-            "CARDEKHO_MODEL_PATH."
-        )
-    else:
-        model_sha256 = compute_file_sha256(model_path)
-        if model_sha256 != expected_model_sha256:
+    if check_model_binary:
+        model_exists = model_path.exists()
+        if not model_exists:
             errors.append(
-                "Final model binary SHA-256 verification failed: "
-                f"got {model_sha256}, expected {expected_model_sha256}."
+                f"Final model binary not found at '{model_path}'. Because '.joblib' binaries are "
+                "ignored in Git, ensure 'models/final_model.joblib' is present locally or set "
+                "CARDEKHO_MODEL_PATH."
             )
         else:
-            model_hash_verified = True
+            model_sha256 = compute_file_sha256(model_path)
+            if model_sha256 != expected_model_sha256:
+                errors.append(
+                    "Final model binary SHA-256 verification failed: "
+                    f"got {model_sha256}, expected {expected_model_sha256}."
+                )
+            else:
+                model_hash_verified = True
 
     ref_exists = ref_schema_path.exists()
     if not ref_exists:

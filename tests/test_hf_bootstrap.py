@@ -1160,3 +1160,174 @@ def test_dotenv_git_security_and_cloud_secrets_compatibility(
     assert res.source == "huggingface_cache"
     assert res.repo_id == APPROVED_HF_REPO_ID
     assert seen_tokens == ["hf_CloudSecretOnly444444"] * 4
+
+
+def test_gitattributes_preserves_locked_json_crlf_sha256_bytes() -> None:
+    """Verify .gitattributes marks SHA-256-locked JSON manifests as -text with CRLF index blobs."""
+    gitattributes = REPO_ROOT / ".gitattributes"
+    assert gitattributes.is_file()
+    lines = {
+        line.strip()
+        for line in gitattributes.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    }
+    assert "models/final_model_metadata.json -text" in lines
+    assert "models/model_selection_lock.json -text" in lines
+
+    eol_proc = subprocess.run(
+        [
+            "git",
+            "ls-files",
+            "--eol",
+            "models/final_model_metadata.json",
+            "models/model_selection_lock.json",
+        ],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "i/crlf" in eol_proc.stdout
+    assert "attr/-text" in eol_proc.stdout
+
+    meta_blob = subprocess.check_output(
+        ["git", "cat-file", "blob", ":models/final_model_metadata.json"],
+        cwd=str(REPO_ROOT),
+    )
+    lock_blob = subprocess.check_output(
+        ["git", "cat-file", "blob", ":models/model_selection_lock.json"],
+        cwd=str(REPO_ROOT),
+    )
+    assert _sha256_bytes(meta_blob) == EXPECTED_FINAL_METADATA_SHA256
+    assert _sha256_bytes(lock_blob) == EXPECTED_SELECTION_LOCK_SHA256
+
+
+def test_cached_integrity_status_manifest_first_and_no_misleading_local_model_error(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify manifest-first check fails fast and HF failure omits local-binary-missing noise."""
+    import app.components.charts as charts_mod
+
+    cloud_root = _create_empty_cloud_repo(tmp_path)
+    static_ok = verify_artifact_integrity(cloud_root, check_model_binary=False)
+    assert static_ok.metadata_verified is True
+    assert static_ok.lock_verified is True
+    assert static_ok.errors == ()
+
+    # Corrupt metadata -> fails fast before calling cached_bootstrap_artifacts
+    (cloud_root / "models" / "final_model_metadata.json").write_text(
+        '{"bad": true}', encoding="utf-8"
+    )
+    monkeypatch.setattr(
+        charts_mod,
+        "verify_artifact_integrity",
+        lambda **kwargs: verify_artifact_integrity(cloud_root, **kwargs),
+    )
+    monkeypatch.setattr(
+        charts_mod,
+        "cached_bootstrap_artifacts",
+        lambda: (_ for _ in ()).throw(AssertionError("Bootstrap must not run on bad manifest")),
+    )
+    bad_manifest_report = charts_mod.cached_integrity_status()
+    assert not bad_manifest_report.is_ready_for_inference
+    assert not bad_manifest_report.metadata_verified
+    assert not any("Final model binary not found" in err for err in bad_manifest_report.errors)
+
+    # Restore manifest, fail HF bootstrap -> report sanitized HF error only (no local-model msg)
+    shutil.copy2(
+        REPO_ROOT / "models" / "final_model_metadata.json",
+        cloud_root / "models" / "final_model_metadata.json",
+    )
+    monkeypatch.setattr(
+        charts_mod,
+        "cached_bootstrap_artifacts",
+        lambda: (_ for _ in ()).throw(
+            ArtifactBootstrapError("Missing Hugging Face read credential 'HF_TOKEN'.")
+        ),
+    )
+    hf_fail_report = charts_mod.cached_integrity_status()
+    assert not hf_fail_report.is_ready_for_inference
+    assert hf_fail_report.metadata_verified is True
+    assert hf_fail_report.lock_verified is True
+    assert hf_fail_report.errors == ("Missing Hugging Face read credential 'HF_TOKEN'.",)
+
+
+def test_streamlit_secrets_toml_absent_nested_and_cache_dir_fallback(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify Secrets TOML handling (absent, top-level, [huggingface]) and cache dir fallback."""
+    from streamlit.runtime.secrets import Secrets
+
+    from cardekho.model_artifact_bootstrap import _read_streamlit_secret, resolve_model_cache_dir
+
+    # 1. Absent secrets.toml must return None without emitting st.error
+    missing_toml = tmp_path / "does_not_exist_secrets.toml"
+    orig_secrets_files = st.config.get_option("secrets.files")
+    orig_secrets_obj = st.secrets
+    orig_env_token = os.environ.get("HF_TOKEN")
+    orig_env_repo = os.environ.get("HF_REPO_ID")
+    try:
+        st.config.set_option("secrets.files", [str(missing_toml)])
+        sec_empty = Secrets()
+        sec_empty.set_suppress_print_error_on_exception(False)
+        st.secrets = sec_empty
+        st_errors: list[str] = []
+        monkeypatch.setattr(st, "error", lambda msg, **_kw: st_errors.append(str(msg)))
+        assert _read_streamlit_secret("HF_TOKEN") is None
+        assert st_errors == []
+
+        # 2. Top-level TOML keys
+        top_toml = tmp_path / "top_secrets.toml"
+        top_toml.write_text(
+            f'HF_TOKEN = "hf_TopLevelTomlToken111"\nHF_REPO_ID = "{APPROVED_HF_REPO_ID}"\n',
+            encoding="utf-8",
+        )
+        st.config.set_option("secrets.files", [str(top_toml)])
+        st.secrets = Secrets()
+        assert _read_streamlit_secret("HF_TOKEN") == "hf_TopLevelTomlToken111"
+        assert _read_streamlit_secret("HF_REPO_ID") == APPROVED_HF_REPO_ID
+
+        # 3. Nested [huggingface] TOML table fallback
+        nested_toml = tmp_path / "nested_secrets.toml"
+        nested_toml.write_text(
+            "[huggingface]\n"
+            'HF_TOKEN = "hf_NestedTomlToken222"\n'
+            f'HF_REPO_ID = "{APPROVED_HF_REPO_ID}"\n',
+            encoding="utf-8",
+        )
+        st.config.set_option("secrets.files", [str(nested_toml)])
+        st.secrets = Secrets()
+        assert _read_streamlit_secret("HF_TOKEN") == "hf_NestedTomlToken222"
+        assert _read_streamlit_secret("HF_REPO_ID") == APPROVED_HF_REPO_ID
+    finally:
+        st.secrets = orig_secrets_obj
+        st.config.set_option("secrets.files", orig_secrets_files)
+        if orig_env_token is None:
+            os.environ.pop("HF_TOKEN", None)
+        else:
+            os.environ["HF_TOKEN"] = orig_env_token
+        if orig_env_repo is None:
+            os.environ.pop("HF_REPO_ID", None)
+        else:
+            os.environ["HF_REPO_ID"] = orig_env_repo
+
+    # 4. Cache dir fallback when default Path.home() is unwritable, while explicit override raises
+    monkeypatch.delenv("CARDEKHO_MODEL_CACHE_DIR", raising=False)
+    blocked_home = tmp_path / "blocked_home"
+    monkeypatch.setattr(Path, "home", lambda: blocked_home)
+    orig_mkdir = Path.mkdir
+
+    def _fail_home_mkdir(self: Path, *args: Any, **kwargs: Any) -> None:
+        if blocked_home in self.parents or self == blocked_home:
+            raise PermissionError("Home directory is read-only")
+        return orig_mkdir(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "mkdir", _fail_home_mkdir)
+    fallback_cache = resolve_model_cache_dir()
+    assert fallback_cache.is_dir()
+    assert fallback_cache.name == "models"
+    assert fallback_cache.parent.name == "cardekho"
+    with pytest.raises(PermissionError):
+        resolve_model_cache_dir(cache_dir_override=blocked_home / "explicit_cache")

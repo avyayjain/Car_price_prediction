@@ -16,7 +16,7 @@ import re
 import shutil
 import tempfile
 import threading
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -116,17 +116,28 @@ def sanitize_secret_text(message: str, secrets: Sequence[str] = ()) -> str:
 
 def resolve_model_cache_dir(cache_dir_override: Path | str | None = None) -> Path:
     """Return writable persistent cache directory (default ``~/.cache/cardekho/models/``)."""
+    explicit_path = False
     if cache_dir_override is not None:
         base = Path(cache_dir_override)
+        explicit_path = True
     else:
         env_dir = os.getenv(CARDEKHO_MODEL_CACHE_DIR_ENV)
         if env_dir and env_dir.strip():
             base = Path(env_dir.strip())
+            explicit_path = True
         else:
             base = Path.home() / DEFAULT_CACHE_REL_DIR
+
     resolved = assert_non_test_path(base).expanduser().resolve()
-    resolved.mkdir(parents=True, exist_ok=True)
-    return resolved
+    try:
+        resolved.mkdir(parents=True, exist_ok=True)
+        return resolved
+    except OSError:
+        if explicit_path:
+            raise
+        fallback = (Path(tempfile.gettempdir()) / "cardekho" / "models").resolve()
+        fallback.mkdir(parents=True, exist_ok=True)
+        return fallback
 
 
 def _read_streamlit_secret(key: str) -> str | None:
@@ -137,9 +148,23 @@ def _read_streamlit_secret(key: str) -> str | None:
         secrets_obj = getattr(st, "secrets", None)
         if secrets_obj is None:
             return None
+        if (
+            getattr(secrets_obj, "_secrets", "unset") is None
+            and hasattr(secrets_obj, "load_if_toml_exists")
+            and not secrets_obj.load_if_toml_exists()
+        ):
+            return None
+
         val = secrets_obj.get(key) if hasattr(secrets_obj, "get") else None
         if val is None and key in secrets_obj:
             val = secrets_obj[key]
+        if val is None:
+            for section in ("huggingface", "secrets"):
+                sub = secrets_obj.get(section) if hasattr(secrets_obj, "get") else None
+                if isinstance(sub, Mapping) and key in sub:
+                    val = sub.get(key)
+                    if val is not None:
+                        break
         if val is None:
             return None
         text = str(val).strip()
